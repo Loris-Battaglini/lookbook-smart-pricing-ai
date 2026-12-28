@@ -35,6 +35,15 @@ export async function evaluateGarmentPricing(input) {
     history = [],
   } = input;
 
+  if (process.env.MOCK_LLM === "true") {
+    return buildMockEvaluation({
+      category,
+      brand,
+      condition,
+      hasImage: Boolean(imageBase64),
+    });
+  }
+
   const userParts = [
     {
       type: "text",
@@ -82,4 +91,35 @@ export async function evaluateGarmentPricing(input) {
   const rawContent = completion.choices?.[0]?.message?.content;
   const parsed = JSON.parse(rawContent);
   return validatePricingJson(parsed);
+}
+function buildMockEvaluation(input) {
+  const baseByCategory = {
+    giacca: 65,
+    felpa: 35,
+    jeans: 40,
+    scarpe: 70,
+  };
+  const normalizedCategory = String(input.category || "").toLowerCase();
+  const base = baseByCategory[normalizedCategory] ?? 45;
+
+  const conditionFactor =
+    input.condition === "nuovo"
+      ? 1.3
+      : input.condition === "buono"
+        ? 1.0
+        : 0.75;
+  const suggestedPrice = Math.round(base * conditionFactor);
+
+  return {
+    suggested_price: suggestedPrice,
+    range: {
+      min: Math.max(5, Math.round(suggestedPrice * 0.8)),
+      max: Math.round(suggestedPrice * 1.25),
+    },
+    motivation: `Valutazione mock per ${input.brand || "brand sconosciuto"} (${input.category}, condizione: ${input.condition})${input.hasImage ? " con analisi visiva simulata" : ""}.`,
+    selling_tips: [
+      "Aggiungi foto nitide di etichetta, cuciture e difetti eventuali.",
+      "Indica misure reali (spalle, petto, lunghezza) per ridurre i resi.",
+    ],
+  };
 }

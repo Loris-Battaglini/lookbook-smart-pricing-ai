@@ -6,8 +6,8 @@ const DATA_FILE = path.resolve("data/conversations.json");
 
 async function readAll() {
   try {
-    const raw = await fs.readFile(DATA_FILE, "utf-8");
-    return JSON.parse(raw);
+    const raw = (await fs.readFile(DATA_FILE, "utf-8")).trim();
+    return raw ? JSON.parse(raw) : {};
   } catch (err) {
     if (err.code === "ENOENT") return {};
     throw err;
