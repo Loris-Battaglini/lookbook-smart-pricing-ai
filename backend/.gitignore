@@ -17,3 +17,6 @@ npm-debug.log*
 # Sistema / editor
 .DS_Store
 Thumbs.db
+
+# data conversation
+data/conversations.json
