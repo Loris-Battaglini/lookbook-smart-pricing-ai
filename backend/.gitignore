@@ -1,0 +1,19 @@
+# Dipendenze
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Variabili d'ambiente e segreti
+.env
+backend/.env
+*.local
+
+# Build e log
+dist/
+build/
+*.log
+npm-debug.log*
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
