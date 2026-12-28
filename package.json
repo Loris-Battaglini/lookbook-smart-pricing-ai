@@ -1,0 +1,11 @@
+{
+  "name": "lookbook-smart-pricing-ai",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "backend": "npm --prefix backend start",
+    "test:backend": "npm --prefix backend test",
+    "lint": "npm --prefix frontend run lint",
+    "build": "npm --prefix frontend run build"
+  }
+}
