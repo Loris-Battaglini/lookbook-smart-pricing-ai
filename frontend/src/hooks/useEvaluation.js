@@ -22,7 +22,21 @@ export default function useEvaluation() {
         body: JSON.stringify(requestPayload),
       });
 
-      const data = await response.json();
+      const responseText = await response.text();
+      let data = {};
+
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error("Risposta non valida dal server.");
+        }
+      }
+
+      if (!data || typeof data !== "object") {
+        throw new Error("Risposta non valida dal server.");
+      }
+
       if (!response.ok) {
         throw new Error(data.error || "Errore durante la valutazione");
       }
