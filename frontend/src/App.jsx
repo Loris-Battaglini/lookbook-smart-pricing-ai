@@ -17,8 +17,12 @@ export default function App() {
     result,
     loading,
     error: requestError,
+    history,
+    canRetry,
     evaluate,
+    retry,
     reset,
+    clearError,
   } = useEvaluation();
 
   function handleReset() {
@@ -28,33 +32,46 @@ export default function App() {
     reset();
   }
 
+  function handleClearError() {
+    setValidationError("");
+    clearError();
+  }
+
   return (
-    <main style={{ maxWidth: 640, margin: "2rem auto", fontFamily: "sans-serif" }}>
+    <main className="app-shell">
       <h1>LookBook Smart Pricing AI</h1>
 
-      <EvaluationForm
-        category={category}
-        brand={brand}
-        condition={condition}
-        notes={notes}
-        imageFile={imageFile}
-        loading={loading}
-        hasConversation={Boolean(conversationId)}
-        onCategoryChange={setCategory}
-        onBrandChange={setBrand}
-        onConditionChange={setCondition}
-        onNotesChange={setNotes}
-        onImageChange={setImageFile}
-        onSubmit={evaluate}
-        onValidationError={setValidationError}
-        onReset={handleReset}
-      />
+      <div className="app-grid">
+        <EvaluationForm
+          category={category}
+          brand={brand}
+          condition={condition}
+          notes={notes}
+          imageFile={imageFile}
+          loading={loading}
+          hasConversation={Boolean(conversationId)}
+          onCategoryChange={setCategory}
+          onBrandChange={setBrand}
+          onConditionChange={setCondition}
+          onNotesChange={setNotes}
+          onImageChange={setImageFile}
+          onSubmit={evaluate}
+          onValidationError={setValidationError}
+          validationError={validationError}
+        />
 
-      <EvaluationResponse
-        conversationId={conversationId}
-        error={validationError || requestError}
-        result={result}
-      />
+        <EvaluationResponse
+          conversationId={conversationId}
+          error={validationError || requestError}
+          result={result}
+          history={history}
+          loading={loading}
+          canRetry={canRetry && Boolean(requestError)}
+          onRetry={retry}
+          onClearError={handleClearError}
+          onReset={handleReset}
+        />
+      </div>
     </main>
   );
 }

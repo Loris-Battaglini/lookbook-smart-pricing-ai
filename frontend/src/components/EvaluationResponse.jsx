@@ -1,30 +1,114 @@
-export default function EvaluationResponse({ conversationId, error, result }) {
+function formatTurnContent(message) {
+  if (message.role === "user") {
+    const content = message.content || {};
+    return `${content.category || ""} · ${content.brand || ""} · ${content.condition || ""}${content.notes ? ` — ${content.notes}` : ""}`;
+  }
+
+  const content = message.content || {};
+  return content.suggested_price
+    ? `Prezzo consigliato: €${content.suggested_price}`
+    : "Valutazione completata";
+}
+
+export default function EvaluationResponse({
+  conversationId,
+  error,
+  result,
+  history,
+  loading,
+  canRetry,
+  onRetry,
+  onClearError,
+  onReset,
+}) {
   return (
-    <>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+    <aside className="response-column">
+      {error && (
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <div className="error-actions">
+            {canRetry && (
+              <button type="button" onClick={onRetry} disabled={loading}>
+                Riprova
+              </button>
+            )}
+            <button type="button" onClick={onClearError}>
+              Chiudi
+            </button>
+          </div>
+        </div>
+      )}
 
       {result && (
-        <section
-          style={{
-            marginTop: "1.5rem",
-            padding: "1rem",
-            border: "1px solid #ddd",
-          }}
-        >
-          <h2>Prezzo consigliato: €{result.suggested_price}</h2>
-          <p>
-            Range: €{result.range.min} – €{result.range.max}
-          </p>
-          <p>{result.motivation}</p>
-          <h3>Consigli per vendere</h3>
-          <ul>
-            {result.selling_tips.map((tip, index) => (
-              <li key={`${tip}-${index}`}>{tip}</li>
-            ))}
-          </ul>
-          {conversationId && <small>Conversation ID: {conversationId}</small>}
+        <section className="evaluation-response">
+          <div className="response-heading">
+            <div>
+              <span className="eyebrow">Valutazione</span>
+              <h2>Prezzo consigliato: €{result.suggested_price}</h2>
+            </div>
+            {conversationId && (
+              <button type="button" onClick={onReset} disabled={loading}>
+                New evaluation
+              </button>
+            )}
+          </div>
+
+          {conversationId && (
+            <p className="conversation-id">
+              Conversation ID: <code>{conversationId}</code>
+            </p>
+          )}
+
+          {result.range && (
+            <div className="highlight-grid">
+              <div>
+                <span>Minimo</span>
+                <strong>€{result.range.min}</strong>
+              </div>
+              <div>
+                <span>Consigliato</span>
+                <strong>€{result.suggested_price}</strong>
+              </div>
+              <div>
+                <span>Massimo</span>
+                <strong>€{result.range.max}</strong>
+              </div>
+            </div>
+          )}
+
+          {result.motivation && <p className="motivation">{result.motivation}</p>}
+
+          {result.selling_tips?.length > 0 && (
+            <>
+              <h3>Consigli per vendere</h3>
+              <ul className="selling-tips">
+                {result.selling_tips.map((tip, index) => (
+                  <li key={`${tip}-${index}`}>{tip}</li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <details className="raw-response">
+            <summary>Raw response</summary>
+            <pre>{JSON.stringify(result, null, 2)}</pre>
+          </details>
         </section>
       )}
-    </>
+
+      {history.length > 0 && (
+        <section className="conversation-history">
+          <h2>Turn history</h2>
+          <ol>
+            {history.map((message, index) => (
+              <li key={`${message.timestamp || "turn"}-${index}`}>
+                <span>{message.role === "user" ? "User" : "Assistant"}</span>
+                <p>{formatTurnContent(message)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </aside>
   );
 }

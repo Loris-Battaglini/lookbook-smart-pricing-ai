@@ -5,10 +5,13 @@ export default function useEvaluation() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState([]);
+  const [lastPayload, setLastPayload] = useState(null);
 
   async function evaluate(payload) {
     setLoading(true);
     setError("");
+    setLastPayload(payload);
 
     try {
       const requestPayload = { ...payload };
@@ -43,12 +46,15 @@ export default function useEvaluation() {
 
       setConversationId(data.conversationId);
       setResult(data);
+      setHistory(Array.isArray(data.messages) ? data.messages : []);
+      return true;
     } catch (requestError) {
       setError(
         requestError instanceof Error
           ? requestError.message
           : "Errore durante la valutazione",
       );
+      return false;
     } finally {
       setLoading(false);
     }
@@ -58,6 +64,20 @@ export default function useEvaluation() {
     setConversationId(null);
     setResult(null);
     setError("");
+    setHistory([]);
+    setLastPayload(null);
+  }
+
+  function clearError() {
+    setError("");
+  }
+
+  function retry() {
+    if (lastPayload) {
+      return evaluate(lastPayload);
+    }
+
+    return Promise.resolve(false);
   }
 
   return {
@@ -65,7 +85,11 @@ export default function useEvaluation() {
     result,
     loading,
     error,
+    history,
+    canRetry: Boolean(lastPayload),
     evaluate,
+    retry,
     reset,
+    clearError,
   };
 }

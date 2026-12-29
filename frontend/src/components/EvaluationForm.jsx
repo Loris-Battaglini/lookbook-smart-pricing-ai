@@ -37,8 +37,36 @@ export default function EvaluationForm({
   onImageChange,
   onSubmit,
   onValidationError,
-  onReset,
+  validationError,
 }) {
+  const fileInputRef = useRef(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  useEffect(() => {
+    if (!imageFile) {
+      const timeoutId = window.setTimeout(() => setPreviewUrl(""), 0);
+      return () => window.clearTimeout(timeoutId);
+    }
+
+    const nextPreviewUrl = URL.createObjectURL(imageFile);
+    const timeoutId = window.setTimeout(
+      () => setPreviewUrl(nextPreviewUrl),
+      0,
+    );
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      URL.revokeObjectURL(nextPreviewUrl);
+    };
+  }, [imageFile]);
+
+  function removePhoto() {
+    onImageChange(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -78,77 +106,104 @@ export default function EvaluationForm({
         payload.mimeType = mimeType;
       }
 
-      await onSubmit(payload);
+      const submitted = await onSubmit(payload);
+      if (submitted) {
+        onImageChange(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+      }
     } catch (error) {
       onValidationError(error.message);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: "grid", gap: "0.75rem" }}>
-      <label>
-        Categoria
-        <input
-          value={category}
-          onChange={(event) => onCategoryChange(event.target.value)}
-          required
-        />
-      </label>
+    <form className="evaluation-form" onSubmit={handleSubmit}>
+      <fieldset disabled={loading}>
+        <legend>Dettagli del capo</legend>
 
-      <label>
-        Brand
-        <input
-          value={brand}
-          onChange={(event) => onBrandChange(event.target.value)}
-          required
-        />
-      </label>
+        <div className="form-grid">
+          <label>
+            <span>Categoria</span>
+            <input
+              value={category}
+              onChange={(event) => onCategoryChange(event.target.value)}
+              required
+            />
+          </label>
 
-      <label>
-        Condizione
-        <select
-          value={condition}
-          onChange={(event) => onConditionChange(event.target.value)}
-        >
-          <option value="nuovo">Nuovo</option>
-          <option value="buono">Buono</option>
-          <option value="usato">Usato</option>
-        </select>
-      </label>
+          <label>
+            <span>Brand</span>
+            <input
+              value={brand}
+              onChange={(event) => onBrandChange(event.target.value)}
+              required
+            />
+          </label>
 
-      <label>
-        Note
-        <textarea
-          value={notes}
-          onChange={(event) => onNotesChange(event.target.value)}
-        />
-      </label>
+          <label>
+            <span>Condizione</span>
+            <select
+              value={condition}
+              onChange={(event) => onConditionChange(event.target.value)}
+            >
+              <option value="nuovo">Nuovo</option>
+              <option value="buono">Buono</option>
+              <option value="usato">Usato</option>
+            </select>
+          </label>
 
-      <label>
-        Foto del capo (opzionale)
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(event) =>
-            onImageChange(event.target.files?.[0] || null)
-          }
-        />
-      </label>
+          <label className="full-width">
+            <span>Note</span>
+            <textarea
+              value={notes}
+              onChange={(event) => onNotesChange(event.target.value)}
+              rows="4"
+              placeholder="Descrivi tessuto, taglia, difetti o altri dettagli..."
+            />
+          </label>
 
-      <div style={{ display: "flex", gap: "0.5rem" }}>
-        <button type="submit" disabled={loading}>
-          {loading
-            ? "Valutazione..."
-            : hasConversation
-              ? "Invia aggiornamento"
-              : "Valuta capo"}
-        </button>
-        {hasConversation && (
-          <button type="button" onClick={onReset}>
-            Nuova valutazione
-          </button>
+          <label className="full-width">
+            <span>Foto del capo (opzionale)</span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(event) =>
+                onImageChange(event.target.files?.[0] || null)
+              }
+            />
+          </label>
+        </div>
+
+        {previewUrl && (
+          <div className="image-preview">
+            <img src={previewUrl} alt="Anteprima del capo selezionato" />
+            <button type="button" onClick={removePhoto}>
+              Remove photo
+            </button>
+          </div>
         )}
-      </div>
+
+        {validationError && (
+          <p className="validation-message" role="alert">
+            {validationError}
+          </p>
+        )}
+
+        <div className="form-actions">
+          <button type="submit" disabled={loading}>
+            {loading
+              ? "Valutazione..."
+              : hasConversation
+                ? "Invia aggiornamento"
+                : "Valuta capo"}
+          </button>
+        </div>
+      </fieldset>
     </form>
   );
 }
+import { useEffect, useRef, useState } from "react";
+
