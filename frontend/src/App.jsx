@@ -11,6 +11,7 @@ export default function App() {
   const [notes, setNotes] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [validationError, setValidationError] = useState("");
+  const [resetKey, setResetKey] = useState(0);
 
   const {
     conversationId,
@@ -26,9 +27,13 @@ export default function App() {
   } = useEvaluation();
 
   function handleReset() {
+    setCategory("Giacca");
+    setBrand("");
+    setCondition("buono");
     setNotes("");
     setImageFile(null);
     setValidationError("");
+    setResetKey((currentKey) => currentKey + 1);
     reset();
   }
 
@@ -64,6 +69,7 @@ export default function App() {
           onSubmit={evaluate}
           onValidationError={setValidationError}
           validationError={validationError}
+          resetKey={resetKey}
         />
 
         <EvaluationResponse

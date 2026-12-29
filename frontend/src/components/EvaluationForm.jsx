@@ -1,4 +1,24 @@
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const POPULAR_CATEGORIES = [
+  "Giacca",
+  "Felpa",
+  "Jeans",
+  "Scarpe",
+  "Maglietta",
+  "Cappotto",
+  "Abito",
+  "Borsa",
+];
+const POPULAR_BRANDS = [
+  "Nike",
+  "Adidas",
+  "Levi's",
+  "Zara",
+  "H&M",
+  "Gucci",
+  "Prada",
+  "The North Face",
+];
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -43,9 +63,14 @@ export default function EvaluationForm({
   onSubmit,
   onValidationError,
   validationError,
+  resetKey,
 }) {
   const fileInputRef = useRef(null);
   const [previewUrl, setPreviewUrl] = useState("");
+  const selectedCategory = POPULAR_CATEGORIES.includes(category)
+    ? category
+    : "Altro";
+  const selectedBrand = POPULAR_BRANDS.includes(brand) ? brand : "Altro";
 
   useEffect(() => {
     if (!imageFile) {
@@ -65,11 +90,34 @@ export default function EvaluationForm({
     };
   }, [imageFile]);
 
+  useEffect(() => {
+    if (resetKey === 0) {
+      return;
+    }
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+
+    const timeoutId = window.setTimeout(() => setPreviewUrl(""), 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [resetKey]);
+
   function removePhoto() {
     onImageChange(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+  }
+
+  function handleCategoryChange(event) {
+    const nextCategory = event.target.value;
+    onCategoryChange(nextCategory === "Altro" ? "" : nextCategory);
+  }
+
+  function handleBrandChange(event) {
+    const nextBrand = event.target.value;
+    onBrandChange(nextBrand === "Altro" ? "" : nextBrand);
   }
 
   async function handleSubmit(event) {
@@ -138,20 +186,52 @@ export default function EvaluationForm({
         <div className="form-grid">
           <label>
             <span>Categoria</span>
-            <input
-              value={category}
-              onChange={(event) => onCategoryChange(event.target.value)}
+            <select
+              value={selectedCategory}
+              onChange={handleCategoryChange}
               required
-            />
+            >
+              {POPULAR_CATEGORIES.map((popularCategory) => (
+                <option key={popularCategory} value={popularCategory}>
+                  {popularCategory}
+                </option>
+              ))}
+              <option value="Altro">Altro</option>
+            </select>
+            {selectedCategory === "Altro" && (
+              <input
+                value={category}
+                onChange={(event) => onCategoryChange(event.target.value)}
+                placeholder="Inserisci una categoria..."
+                aria-label="Categoria personalizzata"
+                required
+              />
+            )}
           </label>
 
           <label>
             <span>Brand</span>
-            <input
-              value={brand}
-              onChange={(event) => onBrandChange(event.target.value)}
+            <select
+              value={selectedBrand}
+              onChange={handleBrandChange}
               required
-            />
+            >
+              {POPULAR_BRANDS.map((popularBrand) => (
+                <option key={popularBrand} value={popularBrand}>
+                  {popularBrand}
+                </option>
+              ))}
+              <option value="Altro">Altro</option>
+            </select>
+            {selectedBrand === "Altro" && (
+              <input
+                value={brand}
+                onChange={(event) => onBrandChange(event.target.value)}
+                placeholder="Inserisci un brand..."
+                aria-label="Brand personalizzato"
+                required
+              />
+            )}
           </label>
 
           <label>

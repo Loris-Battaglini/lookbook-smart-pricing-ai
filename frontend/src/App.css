@@ -68,6 +68,8 @@
 
 .form-grid label {
   display: grid;
+  align-self: start;
+  align-content: start;
   gap: 0.4rem;
   color: #344054;
   font-weight: 600;
