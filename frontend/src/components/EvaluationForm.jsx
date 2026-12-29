@@ -5,7 +5,12 @@ function fileToBase64(file) {
     const reader = new FileReader();
 
     reader.onload = () => {
-      const result = String(reader.result);
+      if (typeof reader.result !== "string") {
+        reject(new Error("Il file immagine non è un data URL valido."));
+        return;
+      }
+
+      const result = reader.result;
       const base64 = result.split(",")[1];
 
       if (!base64) {
@@ -118,6 +123,13 @@ export default function EvaluationForm({
     }
   }
 
+  let submitLabel = "Valuta capo";
+  if (loading) {
+    submitLabel = "Valutazione...";
+  } else if (hasConversation) {
+    submitLabel = "Invia aggiornamento";
+  }
+
   return (
     <form className="evaluation-form" onSubmit={handleSubmit}>
       <fieldset disabled={loading}>
@@ -194,11 +206,7 @@ export default function EvaluationForm({
 
         <div className="form-actions">
           <button type="submit" disabled={loading}>
-            {loading
-              ? "Valutazione..."
-              : hasConversation
-                ? "Invia aggiornamento"
-                : "Valuta capo"}
+            {submitLabel}
           </button>
         </div>
       </fieldset>

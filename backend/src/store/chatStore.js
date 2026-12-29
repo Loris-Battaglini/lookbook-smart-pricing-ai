@@ -1,6 +1,6 @@
-import fs from "fs/promises";
-import path from "path";
-import crypto from "crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
 
 const DATA_FILE = path.resolve("data/conversations.json");
 

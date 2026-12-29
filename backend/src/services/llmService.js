@@ -102,12 +102,12 @@ function buildMockEvaluation(input) {
   const normalizedCategory = String(input.category || "").toLowerCase();
   const base = baseByCategory[normalizedCategory] ?? 45;
 
-  const conditionFactor =
-    input.condition === "nuovo"
-      ? 1.3
-      : input.condition === "buono"
-        ? 1.0
-        : 0.75;
+  const conditionFactors = {
+    nuovo: 1.3,
+    buono: 1.0,
+    usato: 0.75,
+  };
+  const conditionFactor = conditionFactors[input.condition] ?? 0.75;
   const suggestedPrice = Math.round(base * conditionFactor);
 
   return {

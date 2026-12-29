@@ -1,7 +1,8 @@
 function formatTurnContent(message) {
   if (message.role === "user") {
     const content = message.content || {};
-    return `${content.category || ""} · ${content.brand || ""} · ${content.condition || ""}${content.notes ? ` — ${content.notes}` : ""}`;
+    const notesPart = content.notes ? ` — ${content.notes}` : "";
+    return `${content.category || ""} · ${content.brand || ""} · ${content.condition || ""}${notesPart}`;
   }
 
   const content = message.content || {};
