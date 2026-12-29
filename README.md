@@ -2,6 +2,19 @@
 
 React/Vite frontend and Express backend for garment pricing evaluations.
 
+## Live Demo & Deploy
+
+- **Frontend (Vercel):** [https://lookbook-smart-pricing-ai.vercel.app/](https://lookbook-smart-pricing-ai.vercel.app/)
+- **Backend (Render):** [https://lookbook-smart-pricing-ai-kmj9.onrender.com](https://lookbook-smart-pricing-ai-kmj9.onrender.com)
+
+The application uses a separated deployment architecture: the React/Vite frontend is hosted on Vercel, while the Node.js/Express backend runs on Render. The rewrite in `frontend/vercel.json` forwards `/api/*` requests from the frontend to the Render backend, so the application can continue making relative `/api/evaluate` requests.
+
+## Demo mode (`MOCK_LLM=true`)
+
+The online live demo currently runs with `MOCK_LLM=true` to avoid consuming OpenAI API credits. The mock still returns the validated evaluation JSON structure, including `conversationId`, suggested price, minimum/maximum range, motivation, selling tips, and image-upload detection in the conversation turn.
+
+The code is ready for live OpenAI evaluations. Set `MOCK_LLM=false` and provide an active `OPENAI_API_KEY` in the backend environment, either in Render's Environment settings or locally in `backend/.env`.
+
 ## Requirements
 
 - Node.js 20 or newer
@@ -35,12 +48,15 @@ React/Vite frontend and Express backend for garment pricing evaluations.
 
 The backend reads `backend/.env`. Safe placeholders and descriptions are in `backend/.env.example`.
 
-- `PORT`: backend port, default `3001`.
-- `CORS_ORIGIN`: comma-separated browser origins; default `http://localhost:5173`.
-- `MAX_BODY_SIZE`: Express JSON body limit, default `15mb`.
-- `MOCK_LLM`: `true` uses deterministic mock evaluations without OpenAI.
-- `OPENAI_API_KEY`: required when `MOCK_LLM` is not `true`.
-- `OPENAI_MODEL`: optional live model, default `gpt-4o-mini`.
+- `MOCK_LLM`: `true` enables the demo/mock evaluation; use `false` for OpenAI evaluations.
+- `OPENAI_API_KEY`: active OpenAI key required when `MOCK_LLM=false`.
+- `OPENAI_MODEL`: OpenAI model name; defaults to `gpt-4o-mini`.
+- `MAX_BODY_SIZE`: maximum JSON request body size; defaults to `15mb`.
+- `CORS_ORIGIN`: allowed browser origin(s), comma-separated; defaults to `http://localhost:5173`.
+- `PORT`: backend listening port; defaults to `3001` locally and is supplied by Render in production.
+
+In production, configure these values directly in the Render service's **Environment** panel. The local `.env` file is ignored by Git and must not be committed.
+
 - `OPENAI_TIMEOUT_MS`: optional live request timeout, default `15000`.
 - `CONVERSATIONS_FILE`: conversation JSON path, default `data/conversations.json`.
 
