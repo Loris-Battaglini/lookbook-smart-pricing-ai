@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://<REPLACE_WITH_RENDER_BACKEND>.onrender.com/api/:path*"
+      "destination": "https://lookbook-smart-pricing-ai-kmj9.onrender.com/api/:path*"
     }
   ]
 }
