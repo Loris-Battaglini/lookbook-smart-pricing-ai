@@ -1,5 +1,18 @@
 import { PRICING_SYSTEM_PROMPT } from "../prompts/pricingPrompt.js";
 
+class OpenAIServiceError extends Error {
+  constructor(status, publicMessage) {
+    super(publicMessage);
+    this.name = "OpenAIServiceError";
+    this.status = status;
+    this.publicMessage = publicMessage;
+  }
+}
+
+function createOpenAIError(status, publicMessage) {
+  return new OpenAIServiceError(status, publicMessage);
+}
+
 function normalizeBase64Url(imageBase64, mimeType = "image/jpeg") {
   if (!imageBase64) return null;
   if (imageBase64.startsWith("data:")) return imageBase64;
@@ -44,6 +57,13 @@ export async function evaluateGarmentPricing(input) {
     });
   }
 
+  if (!process.env.OPENAI_API_KEY?.trim()) {
+    throw createOpenAIError(
+      503,
+      "Configurazione OpenAI mancante.",
+    );
+  }
+
   const userParts = [
     {
       type: "text",
@@ -65,32 +85,85 @@ export async function evaluateGarmentPricing(input) {
     });
   }
 
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: PRICING_SYSTEM_PROMPT },
-        { role: "user", content: userParts },
-      ],
-    }),
-  });
+  const controller = new AbortController();
+  const configuredTimeoutMs = Number(process.env.OPENAI_TIMEOUT_MS);
+  const timeoutMs =
+    configuredTimeoutMs > 0 ? configuredTimeoutMs : 15000;
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Errore API LLM (${response.status}): ${errText}`);
+  try {
+    const response = await fetch(
+      "https://api.openai.com/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+          temperature: 0.2,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: PRICING_SYSTEM_PROMPT },
+            { role: "user", content: userParts },
+          ],
+        }),
+        signal: controller.signal,
+      },
+    );
+
+    if (!response.ok) {
+      if (response.status === 429) {
+        throw createOpenAIError(
+          429,
+          "Limite richieste OpenAI raggiunto. Riprovare più tardi.",
+        );
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw createOpenAIError(
+          502,
+          "Servizio OpenAI non disponibile.",
+        );
+      }
+
+      if (response.status === 408 || response.status === 504) {
+        throw createOpenAIError(
+          504,
+          "Timeout del servizio OpenAI.",
+        );
+      }
+
+      throw createOpenAIError(
+        502,
+        "Servizio OpenAI temporaneamente non disponibile.",
+      );
+    }
+
+    const completion = await response.json();
+    const rawContent = completion.choices?.[0]?.message?.content;
+    const parsed = JSON.parse(rawContent);
+    return validatePricingJson(parsed);
+  } catch (error) {
+    if (error instanceof OpenAIServiceError) {
+      throw error;
+    }
+
+    if (error instanceof Error && error.name === "AbortError") {
+      throw createOpenAIError(
+        504,
+        "Timeout del servizio OpenAI.",
+      );
+    }
+
+    throw createOpenAIError(
+      502,
+      "Servizio OpenAI temporaneamente non disponibile.",
+    );
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  const completion = await response.json();
-  const rawContent = completion.choices?.[0]?.message?.content;
-  const parsed = JSON.parse(rawContent);
-  return validatePricingJson(parsed);
 }
 function buildMockEvaluation(input) {
   const baseByCategory = {

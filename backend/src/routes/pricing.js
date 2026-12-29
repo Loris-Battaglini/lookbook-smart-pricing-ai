@@ -48,9 +48,18 @@ router.post("/evaluate", async (req, res) => {
       messages: conversation.messages,
     });
   } catch (err) {
-    console.error("Errore /api/evaluate:", err);
-    return res.status(500).json({
-      error: err.message || "Errore interno durante la valutazione.",
+    if (err.publicMessage) {
+      console.error("Errore /api/evaluate:", err.publicMessage);
+    } else {
+      console.error("Errore interno /api/evaluate");
+    }
+    const status = Number.isInteger(err.status) ? err.status : 500;
+    return res.status(status).json({
+      error:
+        err.publicMessage ||
+        (status === 500
+          ? "Errore interno durante la valutazione."
+          : "Errore durante la valutazione."),
     });
   }
 });

@@ -9,6 +9,7 @@ const tempDir = await fs.mkdtemp(
 );
 process.env.CONVERSATIONS_FILE = path.join(tempDir, "conversations.json");
 process.env.MOCK_LLM = "true";
+const originalApiKey = process.env.OPENAI_API_KEY;
 
 const { createApp } = await import("./src/server.js");
 const app = createApp({ corsOrigin: "http://allowed.test" });
@@ -56,4 +57,22 @@ test("CORS allowlist rejects disallowed origin cleanly without crashing", async 
 
   const allowedAfterRejection = await postEvaluate("http://allowed.test");
   assert.equal(allowedAfterRejection.status, 200);
+});
+
+test("missing OpenAI key returns structured 503 JSON", async () => {
+  process.env.MOCK_LLM = "false";
+  delete process.env.OPENAI_API_KEY;
+
+  try {
+    const response = await postEvaluate("http://allowed.test");
+    assert.equal(response.status, 503);
+    assert.equal(typeof (await response.json()).error, "string");
+  } finally {
+    process.env.MOCK_LLM = "true";
+    if (originalApiKey === undefined) {
+      delete process.env.OPENAI_API_KEY;
+    } else {
+      process.env.OPENAI_API_KEY = originalApiKey;
+    }
+  }
 });
