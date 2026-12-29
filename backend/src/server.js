@@ -1,38 +1,77 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import { pathToFileURL } from "node:url";
 import pricingRouter from "./routes/pricing.js";
-
-const app = express();
-app.disable("x-powered-by");
 
 const PORT = process.env.PORT || 3001;
 const MAX_BODY_SIZE = process.env.MAX_BODY_SIZE || "15mb";
-const allowedOrigins = new Set(
-  (process.env.CORS_ORIGIN || "http://localhost:5173")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-);
+const DEFAULT_CORS_ORIGIN = "http://localhost:5173";
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin)) {
-        callback(null, true);
-        return;
-      }
+export function createApp({
+  corsOrigin = process.env.CORS_ORIGIN || DEFAULT_CORS_ORIGIN,
+  maxBodySize = MAX_BODY_SIZE,
+} = {}) {
+  const app = express();
+  app.disable("x-powered-by");
 
-      callback(new Error("Origin non consentita dal CORS."));
-    },
-  }),
-);
-app.use(express.json({ limit: MAX_BODY_SIZE }));
-
-app.use("/api", pricingRouter);
-
-app.listen(PORT, () => {
-  console.log(
-    `LookBook Smart Pricing AI backend attivo su http://localhost:${PORT}`,
+  const allowedOrigins = new Set(
+    corsOrigin
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
   );
-});
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.has(origin)) {
+          callback(null, true);
+          return;
+        }
+
+        callback(new Error("Origin non consentita dal CORS."));
+      },
+    }),
+  );
+  app.use(express.json({ limit: maxBodySize }));
+  app.use("/api", pricingRouter);
+
+  app.use((error, request, response, next) => {
+    void request;
+    void next;
+
+    if (error.message === "Origin non consentita dal CORS.") {
+      return response.status(403).json({
+        error: "Origin non consentita dal CORS.",
+      });
+    }
+
+    if (error.type === "entity.parse.failed") {
+      return response.status(400).json({
+        error: "Payload JSON non valido.",
+      });
+    }
+
+    return response.status(500).json({
+      error: error.message || "Errore interno del server.",
+    });
+  });
+
+  return app;
+}
+
+const app = createApp();
+
+const isDirectRun =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectRun) {
+  app.listen(PORT, () => {
+    console.log(
+      `LookBook Smart Pricing AI backend attivo su http://localhost:${PORT}`,
+    );
+  });
+}
+
+export default app;

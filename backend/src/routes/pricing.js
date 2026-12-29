@@ -6,6 +6,7 @@ const router = Router();
 
 router.post("/evaluate", async (req, res) => {
   try {
+    const body = req.body || {};
     const {
       conversationId,
       category,
@@ -14,7 +15,7 @@ router.post("/evaluate", async (req, res) => {
       notes,
       imageBase64,
       mimeType,
-    } = req.body;
+    } = body;
 
     if (!category || !brand || !condition) {
       return res.status(400).json({

@@ -1,88 +1,144 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
-const BASE_URL = process.env.API_URL || "http://localhost:3001";
+const tempDir = await fs.mkdtemp(
+  path.join(os.tmpdir(), "lookbook-evaluate-test-"),
+);
+const storePath = path.join(tempDir, "conversations.json");
+process.env.CONVERSATIONS_FILE = storePath;
+process.env.MOCK_LLM = "true";
+
+const { createApp } = await import("./src/server.js");
+const app = createApp({ corsOrigin: "http://allowed.test" });
+const server = app.listen(0);
+const address = server.address();
+const baseUrl = `http://127.0.0.1:${address.port}`;
+
+test.after(async () => {
+  await new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+  await fs.rm(tempDir, { recursive: true, force: true });
+});
+
 const SAMPLE_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
-async function postEvaluate(payload) {
-  const res = await fetch(`${BASE_URL}/api/evaluate`, {
+async function postEvaluate(payload, options = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    Origin: "http://allowed.test",
+    ...options.headers,
+  };
+  const response = await fetch(`${baseUrl}/api/evaluate`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers,
+    body: options.rawBody ?? JSON.stringify(payload),
   });
+  const text = await response.text();
+  let data;
 
-  const data = await res.json();
-  return { status: res.status, data };
+  try {
+    data = JSON.parse(text);
+  } catch {
+    assert.fail(`La risposta dovrebbe essere JSON: ${text}`);
+  }
+
+  return { status: response.status, data };
 }
 
-test("POST /api/evaluate restituisce 400 se mancano campi obbligatori", async () => {
+function assertValidEvaluation(data) {
+  assert.equal(typeof data.conversationId, "string");
+  assert.equal(typeof data.suggested_price, "number");
+  assert.equal(typeof data.range?.min, "number");
+  assert.equal(typeof data.range?.max, "number");
+  assert.ok(data.range.min <= data.suggested_price);
+  assert.ok(data.suggested_price <= data.range.max);
+  assert.equal(typeof data.motivation, "string");
+  assert.ok(Array.isArray(data.selling_tips));
+  assert.ok(Array.isArray(data.messages));
+}
+
+test("POST /api/evaluate valuta un capo solo testo", async () => {
   const { status, data } = await postEvaluate({
-    category: "Giacca",
-    // mancano brand e condition
-  });
-
-  assert.equal(status, 400);
-  assert.ok(data.error, "Dovrebbe restituire un messaggio di errore");
-});
-
-test("POST /api/evaluate valuta il capo, mantiene il conversationId e persiste su JSON", async () => {
-  // 1) Primo turno (con immagine base64)
-  const first = await postEvaluate({
     category: "Giacca",
     brand: "Levi's",
     condition: "buono",
-    notes: "Denim chiaro, nessuna macchia, taglia M",
+    notes: "Denim chiaro, nessuna macchia.",
+  });
+
+  assert.equal(status, 200);
+  assertValidEvaluation(data);
+  assert.equal(data.messages.length, 2);
+  assert.equal(data.messages[0].content.hasImage, false);
+});
+
+test("POST /api/evaluate valuta un capo con immagine", async () => {
+  const { status, data } = await postEvaluate({
+    category: "Giacca",
+    brand: "Levi's",
+    condition: "buono",
+    notes: "Denim chiaro.",
     mimeType: "image/png",
     imageBase64: SAMPLE_PNG_BASE64,
   });
 
-  assert.equal(
-    first.status,
-    200,
-    `Atteso 200, ricevuto ${first.status}: ${JSON.stringify(first.data)}`,
-  );
-  assert.equal(typeof first.data.conversationId, "string");
-  assert.equal(typeof first.data.suggested_price, "number");
-  assert.equal(typeof first.data.range?.min, "number");
-  assert.equal(typeof first.data.range?.max, "number");
-  assert.ok(
-    first.data.range.min <= first.data.suggested_price &&
-      first.data.suggested_price <= first.data.range.max,
-    "suggested_price deve essere compreso tra range.min e range.max",
-  );
-  assert.equal(typeof first.data.motivation, "string");
-  assert.ok(Array.isArray(first.data.selling_tips));
-  assert.equal(first.data.messages.length, 2);
+  assert.equal(status, 200);
+  assertValidEvaluation(data);
+  assert.equal(data.messages.length, 2);
+  assert.equal(data.messages[0].content.hasImage, true);
+});
 
-  const convId = first.data.conversationId;
-
-  // 2) Secondo turno (stessa conversazione, senza immagine)
-  const second = await postEvaluate({
-    conversationId: convId,
+test("follow-up mantiene conversationId e aggiunge la cronologia", async () => {
+  const first = await postEvaluate({
     category: "Giacca",
     brand: "Levi's",
     condition: "buono",
-    notes: "Aggiunta foto etichetta interna, voglio venderla in fretta",
+    notes: "Denim chiaro.",
+    mimeType: "image/png",
+    imageBase64: SAMPLE_PNG_BASE64,
+  });
+  assert.equal(first.status, 200);
+
+  const second = await postEvaluate({
+    conversationId: first.data.conversationId,
+    category: "Giacca",
+    brand: "Levi's",
+    condition: "buono",
+    notes: "Aggiunta foto etichetta interna.",
   });
 
   assert.equal(second.status, 200);
-  assert.equal(second.data.conversationId, convId);
+  assert.equal(second.data.conversationId, first.data.conversationId);
   assert.equal(second.data.messages.length, 4);
+  assert.equal(second.data.messages[0].content.hasImage, true);
+  assert.equal(second.data.messages[2].content.hasImage, false);
 
-  // 3) Verifica persistenza in data/conversations.json
-  const storePath = path.resolve("data/conversations.json");
-  const raw = await fs.readFile(storePath, "utf-8");
-  const store = JSON.parse(raw);
-  const conv = store[convId];
+  const store = JSON.parse(await fs.readFile(storePath, "utf-8"));
+  assert.equal(store[first.data.conversationId].messages.length, 4);
+});
 
-  assert.ok(
-    conv,
-    "La conversazione deve essere presente in data/conversations.json",
-  );
-  assert.equal(conv.messages.length, 4);
-  assert.equal(conv.messages[0].content.hasImage, true);
-  assert.equal(conv.messages[2].content.hasImage, false);
+test("payload vuoto o non valido restituisce sempre JSON strutturato", async () => {
+  const empty = await postEvaluate(undefined, {
+    rawBody: undefined,
+    headers: { "Content-Type": undefined },
+  });
+  assert.equal(empty.status, 400);
+  assert.equal(typeof empty.data.error, "string");
+
+  const missingFields = await postEvaluate({
+    category: "Giacca",
+  });
+  assert.equal(missingFields.status, 400);
+  assert.equal(typeof missingFields.data.error, "string");
+
+  const malformed = await postEvaluate(undefined, {
+    rawBody: "{",
+    headers: { "Content-Type": "application/json" },
+  });
+  assert.equal(malformed.status, 400);
+  assert.equal(typeof malformed.data.error, "string");
 });

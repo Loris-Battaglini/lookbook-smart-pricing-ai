@@ -2,7 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const DATA_FILE = path.resolve("data/conversations.json");
+const DATA_FILE = path.resolve(
+  process.env.CONVERSATIONS_FILE || "data/conversations.json",
+);
 
 async function readAll() {
   try {
