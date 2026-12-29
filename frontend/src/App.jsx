@@ -5,7 +5,7 @@ import EvaluationResponse from "./components/EvaluationResponse.jsx";
 import useEvaluation from "./hooks/useEvaluation.js";
 
 export default function App() {
-  const [category, setCategory] = useState("Giacca");
+  const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
   const [condition, setCondition] = useState("buono");
   const [notes, setNotes] = useState("");
@@ -27,7 +27,7 @@ export default function App() {
   } = useEvaluation();
 
   function handleReset() {
-    setCategory("Giacca");
+    setCategory("");
     setBrand("");
     setCondition("buono");
     setNotes("");

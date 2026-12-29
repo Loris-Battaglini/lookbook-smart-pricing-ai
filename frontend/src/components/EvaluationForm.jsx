@@ -67,10 +67,12 @@ export default function EvaluationForm({
 }) {
   const fileInputRef = useRef(null);
   const [previewUrl, setPreviewUrl] = useState("");
-  const selectedCategory = POPULAR_CATEGORIES.includes(category)
-    ? category
-    : "Altro";
-  const selectedBrand = POPULAR_BRANDS.includes(brand) ? brand : "Altro";
+  const [categoryMode, setCategoryMode] = useState("select");
+  const [brandMode, setBrandMode] = useState("select");
+  const selectedCategory =
+    categoryMode === "custom" ? "Altro" : category || "";
+  const selectedBrand =
+    brandMode === "custom" ? "Altro" : brand || "";
 
   useEffect(() => {
     if (!imageFile) {
@@ -99,7 +101,11 @@ export default function EvaluationForm({
       fileInputRef.current.value = "";
     }
 
-    const timeoutId = window.setTimeout(() => setPreviewUrl(""), 0);
+    const timeoutId = window.setTimeout(() => {
+      setCategoryMode("select");
+      setBrandMode("select");
+      setPreviewUrl("");
+    }, 0);
     return () => window.clearTimeout(timeoutId);
   }, [resetKey]);
 
@@ -112,12 +118,26 @@ export default function EvaluationForm({
 
   function handleCategoryChange(event) {
     const nextCategory = event.target.value;
-    onCategoryChange(nextCategory === "Altro" ? "" : nextCategory);
+    if (nextCategory === "Altro") {
+      setCategoryMode("custom");
+      onCategoryChange("");
+      return;
+    }
+
+    setCategoryMode("select");
+    onCategoryChange(nextCategory);
   }
 
   function handleBrandChange(event) {
     const nextBrand = event.target.value;
-    onBrandChange(nextBrand === "Altro" ? "" : nextBrand);
+    if (nextBrand === "Altro") {
+      setBrandMode("custom");
+      onBrandChange("");
+      return;
+    }
+
+    setBrandMode("select");
+    onBrandChange(nextBrand);
   }
 
   async function handleSubmit(event) {
@@ -191,6 +211,9 @@ export default function EvaluationForm({
               onChange={handleCategoryChange}
               required
             >
+              <option value="" disabled>
+                Seleziona una categoria...
+              </option>
               {POPULAR_CATEGORIES.map((popularCategory) => (
                 <option key={popularCategory} value={popularCategory}>
                   {popularCategory}
@@ -216,6 +239,9 @@ export default function EvaluationForm({
               onChange={handleBrandChange}
               required
             >
+              <option value="" disabled>
+                Seleziona un brand...
+              </option>
               {POPULAR_BRANDS.map((popularBrand) => (
                 <option key={popularBrand} value={popularBrand}>
                   {popularBrand}
