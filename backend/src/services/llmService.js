@@ -29,7 +29,9 @@ function validatePricingJson(data) {
     data.range.min <= data.suggested_price &&
     data.suggested_price <= data.range.max &&
     typeof data.motivation === "string" &&
-    Array.isArray(data.selling_tips);
+    data.motivation.trim().length > 0 &&
+    Array.isArray(data.selling_tips) &&
+    data.selling_tips.every((tip) => typeof tip === "string");
 
   if (!valid) {
     throw new Error("Risposta LLM non conforme allo schema JSON richiesto.");
@@ -64,6 +66,7 @@ export async function evaluateGarmentPricing(input) {
     );
   }
 
+  const conversationWindow = history.slice(-10);
   const userParts = [
     {
       type: "text",
@@ -73,6 +76,7 @@ export async function evaluateGarmentPricing(input) {
         condition,
         notes: notes || "",
         history_count: history.length,
+        prior_messages: conversationWindow,
       }),
     },
   ];

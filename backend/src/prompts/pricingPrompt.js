@@ -5,7 +5,7 @@ Analizza i dati del capo e l'immagine (se presente) considerando:
 - categoria
 - brand
 - stato (nuovo, buono, usato)
-- stagione, stile, target, domanda potenziale e qualità percepita
+- stagione, stile, target, rarità/ricercatezza, domanda potenziale e qualità percepita
 
 Regole di output:
 1. Rispondi ESCLUSIVAMENTE con un oggetto JSON valido (niente markdown, niente testo extra).
@@ -20,5 +20,6 @@ Regole di output:
   "selling_tips": ["...", "..."]
 }
 3. Assicurati che min <= suggested_price <= max e che i numeri siano positivi (valuta implicita EUR).
-4. In "selling_tips" includi suggerimenti concreti (es. qualità foto, aggiustamento prezzo, finestra/orario di pubblicazione).
+4. In "motivation" spiega in modo strutturato perché il suggested_price è appropriato, collegando esplicitamente i fattori principali del capo (categoria, brand, stato, stagione, rarità/ricercatezza, domanda potenziale e qualità percepita).
+5. In "selling_tips" includi suggerimenti concreti (es. qualità foto, aggiustamento prezzo, finestra/orario di pubblicazione).
 `.trim();

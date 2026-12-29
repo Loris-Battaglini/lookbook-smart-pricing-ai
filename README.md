@@ -68,3 +68,8 @@ npm run build
 6. Serve `frontend/dist` from a static host/CDN and proxy `/api` to the Express backend, or host both behind the same reverse proxy.
 7. Set `PORT` from the hosting platform when required and use HTTPS.
 8. Verify `/api/evaluate` from the deployed frontend, including allowed CORS, text/image submissions, follow-up conversation ID, and error responses.
+
+## Deployment security and storage notes
+
+- Rotate any local `OPENAI_API_KEY` that has ever been stored in `backend/.env` before staging or production deployment. `backend/.env` is ignored by Git, but local keys should not be reused.
+- Render free-tier filesystem storage is ephemeral. The current JSON conversation store may lose conversations after restart/redeploy or when the instance is replaced. Use Render persistent disk or a database for production conversation persistence.
