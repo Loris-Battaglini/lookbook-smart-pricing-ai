@@ -22,6 +22,8 @@ export default function EvaluationResponse({
   onClearError,
   onReset,
 }) {
+  const showEmptyState = !result && !error && !loading;
+
   return (
     <aside className="response-column">
       {error && (
@@ -38,6 +40,20 @@ export default function EvaluationResponse({
             </button>
           </div>
         </div>
+      )}
+
+      {showEmptyState && (
+        <section className="empty-state-card">
+          <div className="empty-state-icon" aria-hidden="true">
+            €
+          </div>
+          <span className="eyebrow">La tua valutazione</span>
+          <h2>La stima apparirà qui</h2>
+          <p>
+            Inserisci categoria, brand e condizione. Aggiungi una nota oppure
+            carica una foto opzionale del capo, quindi avvia la valutazione.
+          </p>
+        </section>
       )}
 
       {result && (

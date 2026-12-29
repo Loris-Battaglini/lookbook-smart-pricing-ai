@@ -1,24 +1,42 @@
 .app-shell {
-  max-width: 1100px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 2rem 1.25rem 4rem;
+  padding: 2rem 1.5rem 3rem;
 }
 
-.app-shell h1 {
-  margin: 0 0 1.5rem;
-  font-size: clamp(2rem, 5vw, 3.25rem);
+.app-header {
+  margin-bottom: 2rem;
+  padding-top: 0.25rem;
+}
+
+.app-header h1 {
+  margin: 0;
+  color: #101828;
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.app-header p {
+  max-width: 720px;
+  margin: 0.75rem 0 0;
+  color: #475467;
+  font-size: clamp(1rem, 2vw, 1.15rem);
+  line-height: 1.6;
 }
 
 .app-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: 1.5rem;
-  align-items: start;
+  align-items: stretch;
 }
 
 .evaluation-form,
 .evaluation-response,
-.conversation-history {
+.conversation-history,
+.empty-state-card {
   background: #fff;
   border: 1px solid #d8dde6;
   border-radius: 14px;
@@ -45,7 +63,7 @@
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  gap: 1.1rem;
 }
 
 .form-grid label {
@@ -76,6 +94,10 @@ textarea {
   background: #fff;
   color: #101828;
   padding: 0.65rem 0.75rem;
+}
+
+select {
+  min-height: 44px;
 }
 
 textarea {
@@ -152,8 +174,11 @@ button:disabled {
 }
 
 .response-column {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 1.25rem;
+  height: 100%;
+  min-height: 100%;
 }
 
 .error-banner {
@@ -170,8 +195,48 @@ button:disabled {
 }
 
 .evaluation-response,
-.conversation-history {
+.conversation-history,
+.empty-state-card {
   padding: 1.25rem;
+}
+
+.empty-state-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  flex: 1;
+  min-height: 420px;
+  box-sizing: border-box;
+  background:
+    linear-gradient(135deg, rgba(23, 92, 211, 0.04), rgba(255, 255, 255, 0)),
+    #fff;
+}
+
+.empty-state-card h2 {
+  margin: 0.45rem 0 0.75rem;
+  color: #101828;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  line-height: 1.15;
+}
+
+.empty-state-card p {
+  max-width: 460px;
+  color: #475467;
+  line-height: 1.65;
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 1.25rem;
+  border-radius: 14px;
+  background: #eaf2ff;
+  color: #175cd3;
+  font-size: 1.65rem;
+  font-weight: 800;
 }
 
 .response-heading {
@@ -285,6 +350,18 @@ button:disabled {
 }
 
 @media (max-width: 760px) {
+  .app-shell {
+    padding: 1.25rem 1rem 2.5rem;
+  }
+
+  .app-header {
+    margin-bottom: 1.25rem;
+  }
+
+  .app-header h1 {
+    font-size: clamp(2rem, 10vw, 2.75rem);
+  }
+
   .app-grid {
     grid-template-columns: 1fr;
   }
@@ -305,5 +382,9 @@ button:disabled {
 
   .highlight-grid {
     grid-template-columns: 1fr;
+  }
+
+  .empty-state-card {
+    min-height: 300px;
   }
 }

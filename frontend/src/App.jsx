@@ -39,7 +39,13 @@ export default function App() {
 
   return (
     <main className="app-shell">
-      <h1>LookBook Smart Pricing AI</h1>
+      <header className="app-header">
+        <h1>LookBook Smart Pricing AI</h1>
+        <p>
+          Carica una foto o inserisci i dettagli del capo per ottenere una
+          stima di prezzo.
+        </p>
+      </header>
 
       <div className="app-grid">
         <EvaluationForm
