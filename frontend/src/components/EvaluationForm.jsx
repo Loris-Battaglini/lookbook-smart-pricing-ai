@@ -240,7 +240,7 @@ export default function EvaluationForm({
               required
             >
               <option value="" disabled>
-                Seleziona un brand...
+                Seleziona una marca...
               </option>
               {POPULAR_BRANDS.map((popularBrand) => (
                 <option key={popularBrand} value={popularBrand}>
