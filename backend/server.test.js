@@ -12,10 +12,23 @@ process.env.MOCK_LLM = "true";
 const originalApiKey = process.env.OPENAI_API_KEY;
 
 function authenticateTestUser(req, res, next) {
+  const testUsers = new Map([
+    ["Bearer test-user-token", "test-user"],
+    ["Bearer test-user-a-token", "test-user-a"],
+    ["Bearer test-user-b-token", "test-user-b"],
+  ]);
+  const userId = testUsers.get(req.get("authorization"));
+  if (!userId) {
+    return res.status(401).json({ error: "Autenticazione richiesta." });
+  }
+  req.authenticatedUserId = userId;
+  return next();
+}
+
+function authenticateTestRequest(req, res, next) {
   if (req.get("authorization") !== "Bearer test-user-token") {
     return res.status(401).json({ error: "Autenticazione richiesta." });
   }
-  req.authenticatedUserId = "test-user";
   return next();
 }
 
@@ -52,10 +65,10 @@ async function postEvaluate(origin) {
   });
 }
 
-async function postQuotaEvaluate(url, ip) {
+async function postQuotaEvaluate(url, ip, token = "test-user-token") {
   const headers = {
     "Content-Type": "application/json",
-    Authorization: "Bearer test-user-token",
+    Authorization: `Bearer ${token}`,
   };
   if (ip) {
     headers["X-Forwarded-For"] = ip;
@@ -132,7 +145,7 @@ test("per-IP minute limit returns 429 with Retry-After", async () => {
     corsOrigin: "http://allowed.test",
     rateLimitPerMinute: 1,
     dailyQuotaPerIp: 2,
-    authenticate: authenticateTestUser,
+    authenticate: authenticateTestRequest,
   });
   const quotaServer = quotaApp.listen(0);
   const quotaAddress = quotaServer.address();
@@ -164,6 +177,104 @@ test("per-IP minute limit returns 429 with Retry-After", async () => {
   }
 });
 
+test("per-user minute limit follows the authenticated user across IPs", async () => {
+  const previousMockLlm = process.env.MOCK_LLM;
+  const previousApiKey = process.env.OPENAI_API_KEY;
+  process.env.MOCK_LLM = "false";
+  delete process.env.OPENAI_API_KEY;
+  const quotaApp = createApp({
+    corsOrigin: "http://allowed.test",
+    rateLimitPerMinute: 1,
+    dailyQuotaPerIp: 2,
+    authenticate: authenticateTestUser,
+  });
+  const quotaServer = quotaApp.listen(0);
+  const quotaAddress = quotaServer.address();
+  const quotaUrl = `http://127.0.0.1:${quotaAddress.port}`;
+
+  try {
+    assert.equal(
+      (await postQuotaEvaluate(quotaUrl, "203.0.113.1", "test-user-a-token"))
+        .status,
+      503,
+    );
+    assert.equal(
+      (await postQuotaEvaluate(quotaUrl, "203.0.113.2", "test-user-a-token"))
+        .status,
+      429,
+    );
+    assert.equal(
+      (await postQuotaEvaluate(quotaUrl, "203.0.113.1", "test-user-b-token"))
+        .status,
+      503,
+    );
+  } finally {
+    await new Promise((resolve, reject) => {
+      quotaServer.close((error) => (error ? reject(error) : resolve()));
+    });
+    if (previousMockLlm === undefined) {
+      delete process.env.MOCK_LLM;
+    } else {
+      process.env.MOCK_LLM = previousMockLlm;
+    }
+    if (previousApiKey === undefined) {
+      delete process.env.OPENAI_API_KEY;
+    } else {
+      process.env.OPENAI_API_KEY = previousApiKey;
+    }
+  }
+});
+
+test("per-user daily quota is separate from another user on the same IP", async () => {
+  const previousMockLlm = process.env.MOCK_LLM;
+  const previousApiKey = process.env.OPENAI_API_KEY;
+  process.env.MOCK_LLM = "false";
+  delete process.env.OPENAI_API_KEY;
+  const quotaApp = createApp({
+    corsOrigin: "http://allowed.test",
+    rateLimitPerMinute: 2,
+    dailyQuotaPerIp: 1,
+    authenticate: authenticateTestUser,
+  });
+  const quotaServer = quotaApp.listen(0);
+  const quotaAddress = quotaServer.address();
+  const quotaUrl = `http://127.0.0.1:${quotaAddress.port}`;
+
+  try {
+    assert.equal(
+      (await postQuotaEvaluate(quotaUrl, "203.0.113.1", "test-user-a-token"))
+        .status,
+      503,
+    );
+    assert.equal(
+      (await postQuotaEvaluate(quotaUrl, "203.0.113.1", "test-user-b-token"))
+        .status,
+      503,
+    );
+    const limited = await postQuotaEvaluate(
+      quotaUrl,
+      "203.0.113.2",
+      "test-user-a-token",
+    );
+    assert.equal(limited.status, 429);
+    assert.match((await limited.json()).error, /Quota giornaliera/);
+  } finally {
+    await new Promise((resolve, reject) => {
+      quotaServer.close((error) => (error ? reject(error) : resolve()));
+    });
+    if (previousMockLlm === undefined) {
+      delete process.env.MOCK_LLM;
+    } else {
+      process.env.MOCK_LLM = previousMockLlm;
+    }
+    if (previousApiKey === undefined) {
+      delete process.env.OPENAI_API_KEY;
+    } else {
+      process.env.OPENAI_API_KEY = previousApiKey;
+    }
+  }
+});
+
 test("per-IP daily quota returns 429 after the configured number of requests", async () => {
   const previousMockLlm = process.env.MOCK_LLM;
   const previousApiKey = process.env.OPENAI_API_KEY;
@@ -175,7 +286,7 @@ test("per-IP daily quota returns 429 after the configured number of requests", a
   process.env.DAILY_QUOTA_PER_IP = "1";
   const quotaApp = createApp({
     corsOrigin: "http://allowed.test",
-    authenticate: authenticateTestUser,
+    authenticate: authenticateTestRequest,
   });
   const quotaServer = quotaApp.listen(0);
   const quotaAddress = quotaServer.address();

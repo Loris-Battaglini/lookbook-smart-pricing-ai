@@ -158,22 +158,22 @@ function readPositiveInteger(name, defaultValue) {
   return parsed;
 }
 
-function createIpQuota({ perMinute, perDay }) {
-  const usageByIp = new Map();
+function createIdentityQuota({ perMinute, perDay }) {
+  const usageByIdentity = new Map();
   let nextCleanupAt = 0;
 
-  return (ip, now = Date.now()) => {
+  return (identity, now = Date.now()) => {
     if (now >= nextCleanupAt) {
-      for (const [storedIp, usage] of usageByIp) {
+      for (const [storedIdentity, usage] of usageByIdentity) {
         if (now >= usage.dayStartedAt + DAY_WINDOW_MS) {
-          usageByIp.delete(storedIp);
+          usageByIdentity.delete(storedIdentity);
         }
       }
       nextCleanupAt = now + MINUTE_WINDOW_MS;
     }
 
-    const key = ip || "unknown";
-    let usage = usageByIp.get(key);
+    const key = identity || "unknown";
+    let usage = usageByIdentity.get(key);
     if (!usage) {
       usage = {
         minuteStartedAt: now,
@@ -181,7 +181,7 @@ function createIpQuota({ perMinute, perDay }) {
         dayStartedAt: now,
         dayCount: 0,
       };
-      usageByIp.set(key, usage);
+      usageByIdentity.set(key, usage);
     }
 
     if (now >= usage.minuteStartedAt + MINUTE_WINDOW_MS) {
@@ -204,7 +204,7 @@ function createIpQuota({ perMinute, perDay }) {
       return {
         allowed: false,
         retryAfterMs: usage.dayStartedAt + DAY_WINDOW_MS - now,
-        message: "Quota giornaliera per questo IP esaurita.",
+        message: "Quota giornaliera esaurita.",
       };
     }
 
@@ -220,7 +220,7 @@ export function createPricingRouter({
   authenticate,
 } = {}) {
   const router = Router();
-  const checkIpQuota = createIpQuota({ perMinute, perDay });
+  const checkIdentityQuota = createIdentityQuota({ perMinute, perDay });
 
   router.post("/evaluate", authenticate, async (req, res) => {
     try {
@@ -263,7 +263,12 @@ export function createPricingRouter({
       }
 
       if (process.env.MOCK_LLM !== "true") {
-        const quota = checkIpQuota(req.ip || req.socket.remoteAddress);
+        const userId = req.authenticatedUserId;
+        const identity =
+          typeof userId === "string" && userId.trim()
+            ? `user:${userId}`
+            : `ip:${req.ip || req.socket.remoteAddress}`;
+        const quota = checkIdentityQuota(identity);
         if (!quota.allowed) {
           const retryAfterSeconds = Math.max(
             1,
