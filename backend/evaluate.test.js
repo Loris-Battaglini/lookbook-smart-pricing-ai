@@ -294,6 +294,56 @@ test("una conversazione è accessibile solo all'utente Supabase proprietario", a
 
     const store = JSON.parse(await fs.readFile(storePath, "utf-8"));
     assert.equal(store[first.data.conversationId].ownerId, "supabase-user-a");
+
+    const interruptedTestId = "11111111-1111-4111-8111-111111111111";
+    store[interruptedTestId] = {
+      id: interruptedTestId,
+      ownerId: "supabase-user-a",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      messages: [
+        {
+          role: "user",
+          timestamp: new Date().toISOString(),
+          content: {
+            category: "Giacca",
+            brand: "Levi's",
+            condition: "buono",
+            notes: "",
+            hasImage: false,
+          },
+        },
+        {
+          role: "assistant",
+          timestamp: new Date().toISOString(),
+          content: { suggested_price: 65 },
+        },
+      ],
+    };
+    await fs.writeFile(storePath, JSON.stringify(store, null, 2), "utf-8");
+
+    const fixedIdForeignAccess = await postAs("user-b-token", {
+      conversationId: interruptedTestId,
+      ownerId: "supabase-user-a",
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    });
+    assert.equal(fixedIdForeignAccess.status, 404);
+
+    const storeAfterForeignAccess = JSON.parse(
+      await fs.readFile(storePath, "utf-8"),
+    );
+    assert.equal(storeAfterForeignAccess[interruptedTestId].messages.length, 2);
+
+    const fixedIdOwnerFollowUp = await postAs("user-a-token", {
+      conversationId: interruptedTestId,
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    });
+    assert.equal(fixedIdOwnerFollowUp.status, 200);
+    assert.equal(fixedIdOwnerFollowUp.data.messages.length, 4);
   } finally {
     await new Promise((resolve, reject) => {
       ownerServer.close((error) => (error ? reject(error) : resolve()));
