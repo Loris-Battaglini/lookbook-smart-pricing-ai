@@ -437,8 +437,11 @@ test("validazione prezzi rifiuta valori non finiti, non positivi o fuori interva
     '{"suggested_price":10,"range":{"min":1e999,"max":15},"motivation":"Test","selling_tips":[]}',
     '{"suggested_price":10,"range":{"min":5,"max":1e999},"motivation":"Test","selling_tips":[]}',
     '{"suggested_price":0,"range":{"min":1,"max":15},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":-1,"range":{"min":1,"max":15},"motivation":"Test","selling_tips":[]}',
     '{"suggested_price":10,"range":{"min":0,"max":15},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":10,"range":{"min":-1,"max":15},"motivation":"Test","selling_tips":[]}',
     '{"suggested_price":10,"range":{"min":1,"max":0},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":10,"range":{"min":1,"max":-1},"motivation":"Test","selling_tips":[]}',
     '{"suggested_price":10,"range":{"min":11,"max":15},"motivation":"Test","selling_tips":[]}',
     '{"suggested_price":16,"range":{"min":1,"max":15},"motivation":"Test","selling_tips":[]}',
   ];
