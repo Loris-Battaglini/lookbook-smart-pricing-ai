@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { pathToFileURL } from "node:url";
-import pricingRouter from "./routes/pricing.js";
+import { createPricingRouter } from "./routes/pricing.js";
 
 const PORT = process.env.PORT || 3001;
 const MAX_BODY_SIZE = process.env.MAX_BODY_SIZE || "15mb";
@@ -11,9 +11,12 @@ const DEFAULT_CORS_ORIGIN = "http://localhost:5173";
 export function createApp({
   corsOrigin = process.env.CORS_ORIGIN || DEFAULT_CORS_ORIGIN,
   maxBodySize = MAX_BODY_SIZE,
+  rateLimitPerMinute,
+  dailyQuotaPerIp,
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", 1);
 
   const allowedOrigins = new Set(
     corsOrigin
@@ -35,7 +38,15 @@ export function createApp({
     }),
   );
   app.use(express.json({ limit: maxBodySize }));
-  app.use("/api", pricingRouter);
+  app.use(
+    "/api",
+    createPricingRouter({
+      ...(rateLimitPerMinute === undefined
+        ? {}
+        : { perMinute: rateLimitPerMinute }),
+      ...(dailyQuotaPerIp === undefined ? {} : { perDay: dailyQuotaPerIp }),
+    }),
+  );
 
   app.use((error, request, response, next) => {
     void request;
