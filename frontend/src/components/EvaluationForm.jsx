@@ -144,7 +144,7 @@ export default function EvaluationForm({
     event.preventDefault();
 
     if (!category.trim() || !brand.trim()) {
-      onValidationError("Categoria e brand sono obbligatori.");
+      onValidationError("Categoria e marca sono obbligatorie.");
       return;
     }
 
@@ -233,7 +233,7 @@ export default function EvaluationForm({
           </label>
 
           <label>
-            <span>Brand</span>
+            <span>Marca</span>
             <select
               value={selectedBrand}
               onChange={handleBrandChange}
@@ -253,8 +253,8 @@ export default function EvaluationForm({
               <input
                 value={brand}
                 onChange={(event) => onBrandChange(event.target.value)}
-                placeholder="Inserisci un brand..."
-                aria-label="Brand personalizzato"
+                placeholder="Inserisci una marca..."
+                aria-label="Marca personalizzata"
                 required
               />
             )}
@@ -299,7 +299,7 @@ export default function EvaluationForm({
           <div className="image-preview">
             <img src={previewUrl} alt="Anteprima del capo selezionato" />
             <button type="button" onClick={removePhoto}>
-              Remove photo
+              Rimuovi foto
             </button>
           </div>
         )}

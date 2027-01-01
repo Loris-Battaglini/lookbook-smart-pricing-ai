@@ -50,7 +50,7 @@ export default function EvaluationResponse({
           <span className="eyebrow">La tua valutazione</span>
           <h2>La stima apparirà qui</h2>
           <p>
-            Inserisci categoria, brand e condizione. Aggiungi una nota oppure
+            Inserisci categoria, marca e condizione. Aggiungi una nota oppure
             carica una foto opzionale del capo, quindi avvia la valutazione.
           </p>
         </section>
@@ -65,14 +65,14 @@ export default function EvaluationResponse({
             </div>
             {conversationId && (
               <button type="button" onClick={onReset} disabled={loading}>
-                New evaluation
+                Nuova valutazione
               </button>
             )}
           </div>
 
           {conversationId && (
             <p className="conversation-id">
-              Conversation ID: <code>{conversationId}</code>
+              ID conversazione: <code>{conversationId}</code>
             </p>
           )}
 
@@ -107,7 +107,7 @@ export default function EvaluationResponse({
           )}
 
           <details className="raw-response">
-            <summary>Raw response</summary>
+            <summary>Risposta tecnica (JSON)</summary>
             <pre>{JSON.stringify(result, null, 2)}</pre>
           </details>
         </section>
@@ -115,11 +115,11 @@ export default function EvaluationResponse({
 
       {history.length > 0 && (
         <section className="conversation-history">
-          <h2>Turn history</h2>
+          <h2>Cronologia conversazione</h2>
           <ol>
             {history.map((message, index) => (
               <li key={`${message.timestamp || "turn"}-${index}`}>
-                <span>{message.role === "user" ? "User" : "Assistant"}</span>
+                <span>{message.role === "user" ? "Utente" : "Assistente"}</span>
                 <p>{formatTurnContent(message)}</p>
               </li>
             ))}
