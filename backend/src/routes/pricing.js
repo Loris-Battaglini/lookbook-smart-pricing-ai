@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { evaluateGarmentPricing } from "../services/llmService.js";
 import { appendTurn, getConversation } from "../store/chatStore.js";
+import { logger } from "../logger.js";
 
 const MINUTE_WINDOW_MS = 60 * 1000;
 const DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -294,12 +295,12 @@ export function createPricingRouter({
         messages: conversation.messages,
       });
     } catch (err) {
-      if (err.publicMessage) {
-        console.error("Errore /api/evaluate:", err.publicMessage);
-      } else {
-        console.error("Errore interno /api/evaluate");
-      }
       const status = Number.isInteger(err.status) ? err.status : 500;
+      logger.error({
+        event: "evaluation_failed",
+        route: "/api/evaluate",
+        status,
+      });
       return res.status(status).json({
         error:
           err.publicMessage ||

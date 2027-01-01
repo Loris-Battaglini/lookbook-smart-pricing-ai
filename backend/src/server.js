@@ -4,6 +4,7 @@ import cors from "cors";
 import { pathToFileURL } from "node:url";
 import { createPricingRouter } from "./routes/pricing.js";
 import { createSupabaseAuthMiddleware } from "./supabaseAuth.js";
+import { logger } from "./logger.js";
 
 const PORT = process.env.PORT || 3001;
 const MAX_BODY_SIZE = process.env.MAX_BODY_SIZE || "15mb";
@@ -87,10 +88,12 @@ const isDirectRun =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isDirectRun) {
-  app.listen(PORT, () => {
-    console.log(
-      `LookBook Smart Pricing AI backend attivo su http://localhost:${PORT}`,
-    );
+  const server = app.listen(PORT, () => {
+    const address = server.address();
+    logger.info({
+      event: "server_started",
+      port: typeof address === "object" && address ? address.port : undefined,
+    });
   });
 }
 
