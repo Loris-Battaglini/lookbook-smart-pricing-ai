@@ -2,9 +2,12 @@ import { useState } from "react";
 import "./App.css";
 import EvaluationForm from "./components/EvaluationForm.jsx";
 import EvaluationResponse from "./components/EvaluationResponse.jsx";
+import AuthPanel from "./components/AuthPanel.jsx";
+import useAuth from "./hooks/useAuth.js";
 import useEvaluation from "./hooks/useEvaluation.js";
+import { isSupabaseConfigured } from "./supabaseClient.js";
 
-export default function App() {
+function EvaluationWorkspace({ session, authError, onSignOut }) {
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
   const [condition, setCondition] = useState("buono");
@@ -24,7 +27,7 @@ export default function App() {
     retry,
     reset,
     clearError,
-  } = useEvaluation();
+  } = useEvaluation(session.access_token);
 
   function handleReset() {
     setCategory("");
@@ -45,12 +48,26 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <h1>LookBook Smart Pricing AI</h1>
-        <p>
-          Carica una foto o inserisci i dettagli del capo per ottenere una
-          stima di prezzo.
-        </p>
+        <div>
+          <h1>LookBook Smart Pricing AI</h1>
+          <p>
+            Carica una foto o inserisci i dettagli del capo per ottenere una
+            stima di prezzo.
+          </p>
+        </div>
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={onSignOut}
+        >
+          Esci
+        </button>
       </header>
+      {authError && (
+        <p className="auth-message error" role="alert">
+          {authError}
+        </p>
+      )}
 
       <div className="app-grid">
         <EvaluationForm
@@ -85,5 +102,34 @@ export default function App() {
         />
       </div>
     </main>
+  );
+}
+
+export default function App() {
+  const { session, loading, error, signOut } = useAuth();
+
+  if (!isSupabaseConfigured) {
+    return <AuthPanel />;
+  }
+
+  if (loading) {
+    return (
+      <main className="app-shell">
+        <p role="status">Verifica dell'accesso...</p>
+      </main>
+    );
+  }
+
+  if (!session) {
+    return <AuthPanel authError={error} />;
+  }
+
+  return (
+    <EvaluationWorkspace
+      key={session.user.id}
+      session={session}
+      authError={error}
+      onSignOut={signOut}
+    />
   );
 }

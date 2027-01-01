@@ -11,8 +11,19 @@ process.env.CONVERSATIONS_FILE = path.join(tempDir, "conversations.json");
 process.env.MOCK_LLM = "true";
 const originalApiKey = process.env.OPENAI_API_KEY;
 
+function authenticateTestUser(req, res, next) {
+  if (req.get("authorization") !== "Bearer test-user-token") {
+    return res.status(401).json({ error: "Autenticazione richiesta." });
+  }
+  req.authenticatedUserId = "test-user";
+  return next();
+}
+
 const { createApp } = await import("./src/server.js");
-const app = createApp({ corsOrigin: "http://allowed.test" });
+const app = createApp({
+  corsOrigin: "http://allowed.test",
+  authenticate: authenticateTestUser,
+});
 const server = app.listen(0);
 const address = server.address();
 const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -30,6 +41,7 @@ async function postEvaluate(origin) {
     headers: {
       "Content-Type": "application/json",
       Origin: origin,
+      Authorization: "Bearer test-user-token",
     },
     body: JSON.stringify({
       category: "Giacca",
@@ -59,6 +71,20 @@ test("CORS allowlist rejects disallowed origin cleanly without crashing", async 
   assert.equal(allowedAfterRejection.status, 200);
 });
 
+test("evaluate richiede un bearer token", async () => {
+  const response = await fetch(`${baseUrl}/api/evaluate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    }),
+  });
+
+  assert.equal(response.status, 401);
+});
+
 test("missing OpenAI key returns structured 503 JSON", async () => {
   process.env.MOCK_LLM = "false";
   delete process.env.OPENAI_API_KEY;
@@ -86,6 +112,7 @@ test("per-IP minute limit returns 429 with Retry-After", async () => {
     corsOrigin: "http://allowed.test",
     rateLimitPerMinute: 1,
     dailyQuotaPerIp: 2,
+    authenticate: authenticateTestUser,
   });
   const quotaServer = quotaApp.listen(0);
   const quotaAddress = quotaServer.address();
@@ -98,6 +125,7 @@ test("per-IP minute limit returns 429 with Retry-After", async () => {
         headers: {
           "Content-Type": "application/json",
           "X-Forwarded-For": ip,
+          Authorization: "Bearer test-user-token",
         },
         body: JSON.stringify({
           category: "Giacca",
@@ -137,7 +165,10 @@ test("per-IP daily quota returns 429 after the configured number of requests", a
   delete process.env.OPENAI_API_KEY;
   process.env.RATE_LIMIT_PER_MINUTE = "2";
   process.env.DAILY_QUOTA_PER_IP = "1";
-  const quotaApp = createApp({ corsOrigin: "http://allowed.test" });
+  const quotaApp = createApp({
+    corsOrigin: "http://allowed.test",
+    authenticate: authenticateTestUser,
+  });
   const quotaServer = quotaApp.listen(0);
   const quotaAddress = quotaServer.address();
   const quotaUrl = `http://127.0.0.1:${quotaAddress.port}`;
@@ -146,7 +177,10 @@ test("per-IP daily quota returns 429 after the configured number of requests", a
     const request = () =>
       fetch(`${quotaUrl}/api/evaluate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-user-token",
+        },
         body: JSON.stringify({
           category: "Giacca",
           brand: "Levi's",
@@ -192,6 +226,7 @@ test("MOCK_LLM bypasses the OpenAI quota", async () => {
     corsOrigin: "http://allowed.test",
     rateLimitPerMinute: 1,
     dailyQuotaPerIp: 1,
+    authenticate: authenticateTestUser,
   });
   const quotaServer = quotaApp.listen(0);
   const quotaAddress = quotaServer.address();
@@ -201,7 +236,10 @@ test("MOCK_LLM bypasses the OpenAI quota", async () => {
     for (let index = 0; index < 2; index += 1) {
       const response = await fetch(`${quotaUrl}/api/evaluate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-user-token",
+        },
         body: JSON.stringify({
           category: "Giacca",
           brand: "Levi's",

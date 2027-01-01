@@ -216,11 +216,12 @@ function createIpQuota({ perMinute, perDay }) {
 export function createPricingRouter({
   perMinute = readPositiveInteger("RATE_LIMIT_PER_MINUTE", 5),
   perDay = readPositiveInteger("DAILY_QUOTA_PER_IP", 50),
+  authenticate,
 } = {}) {
   const router = Router();
   const checkIpQuota = createIpQuota({ perMinute, perDay });
 
-  router.post("/evaluate", async (req, res) => {
+  router.post("/evaluate", authenticate, async (req, res) => {
     try {
       const body = req.body || {};
       const {
@@ -252,6 +253,14 @@ export function createPricingRouter({
       }
       const image = imageValidation.value;
 
+      const ownerId = req.authenticatedUserId;
+      const existing = conversationId
+        ? await getConversation(conversationId, ownerId)
+        : null;
+      if (conversationId && !existing) {
+        return res.status(404).json({ error: "Conversazione non trovata." });
+      }
+
       if (process.env.MOCK_LLM !== "true") {
         const quota = checkIpQuota(req.ip || req.socket.remoteAddress);
         if (!quota.allowed) {
@@ -266,9 +275,6 @@ export function createPricingRouter({
         }
       }
 
-      const existing = conversationId
-        ? await getConversation(conversationId)
-        : null;
       const evaluation = await evaluateGarmentPricing({
         ...fields,
         ...image,
@@ -277,6 +283,7 @@ export function createPricingRouter({
 
       const conversation = await appendTurn({
         conversationId,
+        ownerId,
         userPayload: { ...fields, ...image },
         assistantResponse: evaluation,
       });

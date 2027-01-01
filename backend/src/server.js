@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { pathToFileURL } from "node:url";
 import { createPricingRouter } from "./routes/pricing.js";
+import { createSupabaseAuthMiddleware } from "./supabaseAuth.js";
 
 const PORT = process.env.PORT || 3001;
 const MAX_BODY_SIZE = process.env.MAX_BODY_SIZE || "15mb";
@@ -13,6 +14,7 @@ export function createApp({
   maxBodySize = MAX_BODY_SIZE,
   rateLimitPerMinute,
   dailyQuotaPerIp,
+  authenticate = createSupabaseAuthMiddleware(),
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
@@ -45,6 +47,7 @@ export function createApp({
         ? {}
         : { perMinute: rateLimitPerMinute }),
       ...(dailyQuotaPerIp === undefined ? {} : { perDay: dailyQuotaPerIp }),
+      authenticate,
     }),
   );
 

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { evaluateGarmentPricing } from "./src/services/llmService.js";
+import { createSupabaseAuthMiddleware } from "./src/supabaseAuth.js";
 
 const tempDir = await fs.mkdtemp(
   path.join(os.tmpdir(), "lookbook-evaluate-test-"),
@@ -12,8 +13,26 @@ const storePath = path.join(tempDir, "conversations.json");
 process.env.CONVERSATIONS_FILE = storePath;
 process.env.MOCK_LLM = "true";
 
+const testUsers = new Map([
+  ["test-user-token", "test-user"],
+  ["other-user-token", "other-user"],
+]);
+
+function authenticateTestUser(req, res, next) {
+  const token = req.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const userId = testUsers.get(token);
+  if (!userId) {
+    return res.status(401).json({ error: "Autenticazione richiesta." });
+  }
+  req.authenticatedUserId = userId;
+  return next();
+}
+
 const { createApp } = await import("./src/server.js");
-const app = createApp({ corsOrigin: "http://allowed.test" });
+const app = createApp({
+  corsOrigin: "http://allowed.test",
+  authenticate: authenticateTestUser,
+});
 const server = app.listen(0);
 const address = server.address();
 const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -32,6 +51,7 @@ async function postEvaluate(payload, options = {}) {
   const headers = {
     "Content-Type": "application/json",
     Origin: "http://allowed.test",
+    Authorization: "Bearer test-user-token",
     ...options.headers,
   };
   const response = await fetch(`${baseUrl}/api/evaluate`, {
@@ -196,6 +216,89 @@ test("follow-up mantiene conversationId e aggiunge la cronologia", async () => {
 
   const store = JSON.parse(await fs.readFile(storePath, "utf-8"));
   assert.equal(store[first.data.conversationId].messages.length, 4);
+});
+
+test("una conversazione è accessibile solo all'utente Supabase proprietario", async () => {
+  const authMiddleware = createSupabaseAuthMiddleware({
+    supabaseUrl: "https://project.example.supabase.co",
+    anonKey: "test-anon-key",
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "https://project.example.supabase.co/auth/v1/user");
+      assert.equal(options.headers.apikey, "test-anon-key");
+      const token = options.headers.Authorization.replace(/^Bearer\s+/i, "");
+      const userId =
+        token === "user-a-token"
+          ? "supabase-user-a"
+          : token === "user-b-token"
+            ? "supabase-user-b"
+            : null;
+
+      return userId
+        ? { ok: true, status: 200, json: async () => ({ id: userId }) }
+        : { ok: false, status: 401, json: async () => ({}) };
+    },
+  });
+  const ownerApp = createApp({
+    corsOrigin: "http://allowed.test",
+    authenticate: authMiddleware,
+  });
+  const ownerServer = ownerApp.listen(0);
+  const ownerAddress = ownerServer.address();
+  const ownerUrl = `http://127.0.0.1:${ownerAddress.port}/api/evaluate`;
+
+  async function postAs(token, payload) {
+    const response = await fetch(ownerUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return { status: response.status, data: await response.json() };
+  }
+
+  try {
+    const invalidToken = await postAs("expired-token", {
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    });
+    assert.equal(invalidToken.status, 401);
+
+    const first = await postAs("user-a-token", {
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    });
+    assert.equal(first.status, 200);
+    assert.equal(Object.hasOwn(first.data, "ownerId"), false);
+
+    const foreignAccess = await postAs("user-b-token", {
+      conversationId: first.data.conversationId,
+      userId: "supabase-user-a",
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    });
+    assert.equal(foreignAccess.status, 404);
+
+    const ownerFollowUp = await postAs("user-a-token", {
+      conversationId: first.data.conversationId,
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    });
+    assert.equal(ownerFollowUp.status, 200);
+    assert.equal(ownerFollowUp.data.messages.length, 4);
+
+    const store = JSON.parse(await fs.readFile(storePath, "utf-8"));
+    assert.equal(store[first.data.conversationId].ownerId, "supabase-user-a");
+  } finally {
+    await new Promise((resolve, reject) => {
+      ownerServer.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
 });
 
 test("payload vuoto o non valido restituisce sempre JSON strutturato", async () => {

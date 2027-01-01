@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export default function useEvaluation() {
+export default function useEvaluation(accessToken) {
   const [conversationId, setConversationId] = useState(null);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -14,6 +14,10 @@ export default function useEvaluation() {
     setLastPayload(payload);
 
     try {
+      if (!accessToken) {
+        throw new Error("Accedi per continuare.");
+      }
+
       const requestPayload = { ...payload };
       if (conversationId) {
         requestPayload.conversationId = conversationId;
@@ -21,7 +25,10 @@ export default function useEvaluation() {
 
       const response = await fetch("/api/evaluate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify(requestPayload),
       });
 

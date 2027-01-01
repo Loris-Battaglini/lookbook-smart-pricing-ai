@@ -6,6 +6,14 @@ const DATA_FILE = path.resolve(
   process.env.CONVERSATIONS_FILE || "data/conversations.json",
 );
 
+class ConversationAccessError extends Error {
+  constructor() {
+    super("Conversazione non trovata.");
+    this.status = 404;
+    this.publicMessage = "Conversazione non trovata.";
+  }
+}
+
 async function readAll() {
   try {
     const raw = (await fs.readFile(DATA_FILE, "utf-8")).trim();
@@ -23,21 +31,33 @@ async function writeAll(store) {
 
 export async function appendTurn({
   conversationId,
+  ownerId,
   userPayload,
   assistantResponse,
 }) {
+  if (typeof ownerId !== "string" || ownerId.trim().length === 0) {
+    throw new Error("Conversation owner is required.");
+  }
+
   const store = await readAll();
   const id = conversationId || crypto.randomUUID();
 
-  if (!store[id]) {
-    store[id] = {
+  let conversation = store[id];
+  if (conversationId) {
+    if (!conversation || conversation.ownerId !== ownerId) {
+      throw new ConversationAccessError();
+    }
+  } else {
+    conversation = {
       id,
+      ownerId,
       createdAt: new Date().toISOString(),
       messages: [],
     };
+    store[id] = conversation;
   }
 
-  store[id].messages.push(
+  conversation.messages.push(
     {
       role: "user",
       timestamp: new Date().toISOString(),
@@ -56,12 +76,13 @@ export async function appendTurn({
     },
   );
 
-  store[id].updatedAt = new Date().toISOString();
+  conversation.updatedAt = new Date().toISOString();
   await writeAll(store);
-  return store[id];
+  return conversation;
 }
 
-export async function getConversation(id) {
+export async function getConversation(id, ownerId) {
   const store = await readAll();
-  return store[id] || null;
+  const conversation = store[id] || null;
+  return conversation?.ownerId === ownerId ? conversation : null;
 }
