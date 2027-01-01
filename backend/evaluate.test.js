@@ -48,13 +48,15 @@ const SAMPLE_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 async function postEvaluate(payload, options = {}) {
+  const url = options.url ?? `${baseUrl}/api/evaluate`;
+  const token = options.token ?? "test-user-token";
   const headers = {
     "Content-Type": "application/json",
     Origin: "http://allowed.test",
-    Authorization: "Bearer test-user-token",
+    Authorization: `Bearer ${token}`,
     ...options.headers,
   };
-  const response = await fetch(`${baseUrl}/api/evaluate`, {
+  const response = await fetch(url, {
     method: "POST",
     headers,
     body: options.rawBody ?? JSON.stringify(payload),
@@ -246,49 +248,49 @@ test("una conversazione è accessibile solo all'utente Supabase proprietario", a
   const ownerAddress = ownerServer.address();
   const ownerUrl = `http://127.0.0.1:${ownerAddress.port}/api/evaluate`;
 
-  async function postAs(token, payload) {
-    const response = await fetch(ownerUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    return { status: response.status, data: await response.json() };
-  }
-
   try {
-    const invalidToken = await postAs("expired-token", {
-      category: "Giacca",
-      brand: "Levi's",
-      condition: "buono",
-    });
+    const invalidToken = await postEvaluate(
+      {
+        category: "Giacca",
+        brand: "Levi's",
+        condition: "buono",
+      },
+      { url: ownerUrl, token: "expired-token" },
+    );
     assert.equal(invalidToken.status, 401);
 
-    const first = await postAs("user-a-token", {
-      category: "Giacca",
-      brand: "Levi's",
-      condition: "buono",
-    });
+    const first = await postEvaluate(
+      {
+        category: "Giacca",
+        brand: "Levi's",
+        condition: "buono",
+      },
+      { url: ownerUrl, token: "user-a-token" },
+    );
     assert.equal(first.status, 200);
     assert.equal(Object.hasOwn(first.data, "ownerId"), false);
 
-    const foreignAccess = await postAs("user-b-token", {
-      conversationId: first.data.conversationId,
-      userId: "supabase-user-a",
-      category: "Giacca",
-      brand: "Levi's",
-      condition: "buono",
-    });
+    const foreignAccess = await postEvaluate(
+      {
+        conversationId: first.data.conversationId,
+        userId: "supabase-user-a",
+        category: "Giacca",
+        brand: "Levi's",
+        condition: "buono",
+      },
+      { url: ownerUrl, token: "user-b-token" },
+    );
     assert.equal(foreignAccess.status, 404);
 
-    const ownerFollowUp = await postAs("user-a-token", {
-      conversationId: first.data.conversationId,
-      category: "Giacca",
-      brand: "Levi's",
-      condition: "buono",
-    });
+    const ownerFollowUp = await postEvaluate(
+      {
+        conversationId: first.data.conversationId,
+        category: "Giacca",
+        brand: "Levi's",
+        condition: "buono",
+      },
+      { url: ownerUrl, token: "user-a-token" },
+    );
     assert.equal(ownerFollowUp.status, 200);
     assert.equal(ownerFollowUp.data.messages.length, 4);
 
@@ -322,13 +324,16 @@ test("una conversazione è accessibile solo all'utente Supabase proprietario", a
     };
     await fs.writeFile(storePath, JSON.stringify(store, null, 2), "utf-8");
 
-    const fixedIdForeignAccess = await postAs("user-b-token", {
-      conversationId: interruptedTestId,
-      ownerId: "supabase-user-a",
-      category: "Giacca",
-      brand: "Levi's",
-      condition: "buono",
-    });
+    const fixedIdForeignAccess = await postEvaluate(
+      {
+        conversationId: interruptedTestId,
+        ownerId: "supabase-user-a",
+        category: "Giacca",
+        brand: "Levi's",
+        condition: "buono",
+      },
+      { url: ownerUrl, token: "user-b-token" },
+    );
     assert.equal(fixedIdForeignAccess.status, 404);
 
     const storeAfterForeignAccess = JSON.parse(
@@ -336,12 +341,15 @@ test("una conversazione è accessibile solo all'utente Supabase proprietario", a
     );
     assert.equal(storeAfterForeignAccess[interruptedTestId].messages.length, 2);
 
-    const fixedIdOwnerFollowUp = await postAs("user-a-token", {
-      conversationId: interruptedTestId,
-      category: "Giacca",
-      brand: "Levi's",
-      condition: "buono",
-    });
+    const fixedIdOwnerFollowUp = await postEvaluate(
+      {
+        conversationId: interruptedTestId,
+        category: "Giacca",
+        brand: "Levi's",
+        condition: "buono",
+      },
+      { url: ownerUrl, token: "user-a-token" },
+    );
     assert.equal(fixedIdOwnerFollowUp.status, 200);
     assert.equal(fixedIdOwnerFollowUp.data.messages.length, 4);
   } finally {

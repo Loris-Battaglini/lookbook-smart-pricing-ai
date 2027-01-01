@@ -1,0 +1,46 @@
+[33mcommit 2ee67073537e18368711f0df240816b3ce2d67e3[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: lorispc11052001-stack <lorispc11052001@gmail.com>
+Date:   Fri Jan 1 19:20:41 2027 +0100
+
+    test(backend): cover negative price cases in evaluate.test.js
+
+ backend/evaluate.test.js | 3 [32m+++[m
+ 1 file changed, 3 insertions(+)
+
+[33mcommit 83eb55837979a9e43a34dac6fd2caec1a7d64a7f[m
+Author: lorispc11052001-stack <lorispc11052001@gmail.com>
+Date:   Fri Jan 1 19:08:39 2027 +0100
+
+    Uniformate in italiano le etichette e i messaggi visibili
+
+ frontend/src/components/EvaluationForm.jsx     | 10 [32m+++++[m[31m-----[m
+ frontend/src/components/EvaluationResponse.jsx | 12 [32m++++++[m[31m------[m
+ 2 files changed, 11 insertions(+), 11 deletions(-)
+
+[33mcommit c8e1bb939c454d006dbccfd9063f8661f9f6765a[m
+Author: lorispc11052001-stack <lorispc11052001@gmail.com>
+Date:   Fri Jan 1 19:04:28 2027 +0100
+
+    Aggiunto un logger JSON nativo in logger.js I test in logger.test.js verificano JSON, livelli e assenza di dati sensibili
+
+ backend/.env.example          |  1 [32m+[m
+ backend/logger.test.js        | 79 [32m+++++++++++++++++++++++++++++++++++++++++++[m
+ backend/src/logger.js         | 74 [32m++++++++++++++++++++++++++++++++++++++++[m
+ backend/src/routes/pricing.js | 11 [32m+++[m[31m---[m
+ backend/src/server.js         | 11 [32m+++[m[31m---[m
+ 5 files changed, 167 insertions(+), 9 deletions(-)
+
+[33mcommit 3311c71bb4297a220c49d04a27e4cf18ce2f00e4[m
+Author: lorispc11052001-stack <lorispc11052001@gmail.com>
+Date:   Fri Jan 1 18:46:03 2027 +0100
+
+    test(backend): verify conversation ownership 404 with synthetic id
+
+ backend/evaluate.test.js | 50 [32m++++++++++++++++++++++++++++++++++++++++++++++++[m
+ 1 file changed, 50 insertions(+)
+
+[33mcommit 5807c9ee0f4a1f34c31d15521410f42abbc4bdd0[m
+Author: lorispc11052001-stack <lorispc11052001@gmail.com>
+Date:   Fri Jan 1 17:51:09 2027 +0100
+
+    chore: trigger vercel build with supabase env

@@ -52,6 +52,26 @@ async function postEvaluate(origin) {
   });
 }
 
+async function postQuotaEvaluate(url, ip) {
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: "Bearer test-user-token",
+  };
+  if (ip) {
+    headers["X-Forwarded-For"] = ip;
+  }
+
+  return fetch(`${url}/api/evaluate`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    }),
+  });
+}
+
 test("CORS allowlist accepts allowed origin and disables X-Powered-By", async () => {
   const response = await postEvaluate("http://allowed.test");
 
@@ -120,19 +140,7 @@ test("per-IP minute limit returns 429 with Retry-After", async () => {
 
   try {
     const request = (ip = "203.0.113.1") =>
-      fetch(`${quotaUrl}/api/evaluate`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Forwarded-For": ip,
-          Authorization: "Bearer test-user-token",
-        },
-        body: JSON.stringify({
-          category: "Giacca",
-          brand: "Levi's",
-          condition: "buono",
-        }),
-      });
+      postQuotaEvaluate(quotaUrl, ip);
 
     assert.equal((await request()).status, 503);
     const limited = await request();
@@ -174,19 +182,7 @@ test("per-IP daily quota returns 429 after the configured number of requests", a
   const quotaUrl = `http://127.0.0.1:${quotaAddress.port}`;
 
   try {
-    const request = () =>
-      fetch(`${quotaUrl}/api/evaluate`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer test-user-token",
-        },
-        body: JSON.stringify({
-          category: "Giacca",
-          brand: "Levi's",
-          condition: "buono",
-        }),
-      });
+    const request = () => postQuotaEvaluate(quotaUrl);
 
     assert.equal((await request()).status, 503);
     const limited = await request();
@@ -234,18 +230,7 @@ test("MOCK_LLM bypasses the OpenAI quota", async () => {
 
   try {
     for (let index = 0; index < 2; index += 1) {
-      const response = await fetch(`${quotaUrl}/api/evaluate`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer test-user-token",
-        },
-        body: JSON.stringify({
-          category: "Giacca",
-          brand: "Levi's",
-          condition: "buono",
-        }),
-      });
+      const response = await postQuotaEvaluate(quotaUrl);
       assert.equal(response.status, 200);
     }
   } finally {
