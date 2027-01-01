@@ -64,6 +64,12 @@ export function createApp({
       });
     }
 
+    if (error.type === "entity.too.large") {
+      return response.status(413).json({
+        error: "La richiesta supera la dimensione massima consentita.",
+      });
+    }
+
     return response.status(500).json({
       error: error.message || "Errore interno del server.",
     });

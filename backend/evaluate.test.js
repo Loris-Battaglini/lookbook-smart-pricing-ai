@@ -92,6 +92,82 @@ test("POST /api/evaluate valuta un capo con immagine", async () => {
   assert.equal(data.messages[0].content.hasImage, true);
 });
 
+test("backend rifiuta MIME non supportati o non corrispondenti ai byte", async () => {
+  const unsupportedMime = await postEvaluate({
+    category: "Giacca",
+    brand: "Levi's",
+    condition: "buono",
+    mimeType: "image/bmp",
+    imageBase64: SAMPLE_PNG_BASE64,
+  });
+  assert.equal(unsupportedMime.status, 415);
+
+  const mismatchedMime = await postEvaluate({
+    category: "Giacca",
+    brand: "Levi's",
+    condition: "buono",
+    mimeType: "image/jpeg",
+    imageBase64: SAMPLE_PNG_BASE64,
+  });
+  assert.equal(mismatchedMime.status, 415);
+
+  const incompletePair = await postEvaluate({
+    category: "Giacca",
+    brand: "Levi's",
+    condition: "buono",
+    imageBase64: SAMPLE_PNG_BASE64,
+  });
+  assert.equal(incompletePair.status, 400);
+});
+
+test("backend rifiuta immagini oltre 5 MiB inviate direttamente all'API", async () => {
+  const oversizedBase64 = Buffer.alloc(5 * 1024 * 1024 + 1).toString("base64");
+  const { status, data } = await postEvaluate({
+    category: "Giacca",
+    brand: "Levi's",
+    condition: "buono",
+    mimeType: "image/png",
+    imageBase64: oversizedBase64,
+  });
+
+  assert.equal(status, 413);
+  assert.match(data.error, /5 MiB/);
+});
+
+test("una richiesta immagine oltre il limite JSON restituisce 413", async () => {
+  const limitedApp = createApp({
+    corsOrigin: "http://allowed.test",
+    maxBodySize: "1kb",
+  });
+  const limitedServer = limitedApp.listen(0);
+  const limitedAddress = limitedServer.address();
+  const limitedUrl = `http://127.0.0.1:${limitedAddress.port}`;
+
+  try {
+    const response = await fetch(`${limitedUrl}/api/evaluate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://allowed.test",
+      },
+      body: JSON.stringify({
+        category: "Giacca",
+        brand: "Levi's",
+        condition: "buono",
+        mimeType: "image/png",
+        imageBase64: "A".repeat(2048),
+      }),
+    });
+
+    assert.equal(response.status, 413);
+    assert.equal(typeof (await response.json()).error, "string");
+  } finally {
+    await new Promise((resolve, reject) => {
+      limitedServer.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});
+
 test("follow-up mantiene conversationId e aggiunge la cronologia", async () => {
   const first = await postEvaluate({
     category: "Giacca",

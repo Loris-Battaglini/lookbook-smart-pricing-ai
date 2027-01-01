@@ -7,7 +7,101 @@ const DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_CATEGORY_LENGTH = 80;
 const MAX_BRAND_LENGTH = 100;
 const MAX_NOTES_LENGTH = 1000;
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const VALID_CONDITIONS = new Set(["nuovo", "buono", "usato"]);
+const IMAGE_SIGNATURES = {
+  "image/jpeg": (bytes) =>
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff,
+  "image/png": (bytes) =>
+    bytes.length >= 8 &&
+    bytes.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    ),
+  "image/gif": (bytes) =>
+    bytes.length >= 6 &&
+    ["GIF87a", "GIF89a"].includes(bytes.toString("ascii", 0, 6)),
+  "image/webp": (bytes) =>
+    bytes.length >= 12 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.toString("ascii", 8, 12) === "WEBP",
+};
+
+function validateImagePayload(imageBase64, mimeType) {
+  if (imageBase64 === undefined && mimeType === undefined) {
+    return { value: {} };
+  }
+  if (typeof imageBase64 !== "string" || typeof mimeType !== "string") {
+    return {
+      status: 400,
+      error: "Immagine e tipo MIME devono essere forniti insieme.",
+    };
+  }
+
+  const normalizedMimeType = mimeType.trim().toLowerCase();
+  if (!Object.hasOwn(IMAGE_SIGNATURES, normalizedMimeType)) {
+    return {
+      status: 415,
+      error: "Formato immagine non supportato.",
+    };
+  }
+
+  let base64 = imageBase64;
+  let normalizedImageBase64 = imageBase64;
+  if (imageBase64.startsWith("data:")) {
+    const dataUrlMatch =
+      /^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(imageBase64);
+    if (!dataUrlMatch) {
+      return { status: 400, error: "Immagine Base64 non valida." };
+    }
+    if (dataUrlMatch[1].toLowerCase() !== normalizedMimeType) {
+      return {
+        status: 415,
+        error: "Il tipo MIME non corrisponde all'immagine.",
+      };
+    }
+    base64 = dataUrlMatch[2];
+    normalizedImageBase64 = `data:${normalizedMimeType};base64,${base64}`;
+  }
+
+  const validBase64 =
+    base64.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(base64);
+  if (!validBase64 || base64.length === 0) {
+    return { status: 400, error: "Immagine Base64 non valida." };
+  }
+
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  const decodedSize = (base64.length / 4) * 3 - padding;
+  if (decodedSize > MAX_IMAGE_SIZE_BYTES) {
+    return {
+      status: 413,
+      error: "L'immagine non può superare 5 MiB.",
+    };
+  }
+
+  const imageBytes = Buffer.from(base64, "base64");
+  if (
+    imageBytes.length !== decodedSize ||
+    imageBytes.toString("base64") !== base64
+  ) {
+    return { status: 400, error: "Immagine Base64 non valida." };
+  }
+  if (!IMAGE_SIGNATURES[normalizedMimeType](imageBytes)) {
+    return {
+      status: 415,
+      error: "Il tipo MIME non corrisponde all'immagine.",
+    };
+  }
+
+  return {
+    value: {
+      imageBase64: normalizedImageBase64,
+      mimeType: normalizedMimeType,
+    },
+  };
+}
 
 function validateEvaluationFields({ category, brand, condition, notes }) {
   if (typeof category !== "string" || category.trim().length === 0) {
@@ -150,6 +244,14 @@ export function createPricingRouter({
       }
       const fields = validation.value;
 
+      const imageValidation = validateImagePayload(imageBase64, mimeType);
+      if (imageValidation.error) {
+        return res
+          .status(imageValidation.status)
+          .json({ error: imageValidation.error });
+      }
+      const image = imageValidation.value;
+
       if (process.env.MOCK_LLM !== "true") {
         const quota = checkIpQuota(req.ip || req.socket.remoteAddress);
         if (!quota.allowed) {
@@ -169,14 +271,13 @@ export function createPricingRouter({
         : null;
       const evaluation = await evaluateGarmentPricing({
         ...fields,
-        imageBase64,
-        mimeType,
+        ...image,
         history: existing?.messages || [],
       });
 
       const conversation = await appendTurn({
         conversationId,
-        userPayload: { ...fields, imageBase64 },
+        userPayload: { ...fields, ...image },
         assistantResponse: evaluation,
       });
 
