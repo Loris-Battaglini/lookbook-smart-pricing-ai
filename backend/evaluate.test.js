@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { evaluateGarmentPricing } from "./src/services/llmService.js";
 
 const tempDir = await fs.mkdtemp(
   path.join(os.tmpdir(), "lookbook-evaluate-test-"),
@@ -263,4 +264,68 @@ test("backend accetta categoria e brand personalizzati entro i limiti", async ()
   });
 
   assert.equal(status, 200);
+});
+
+test("validazione prezzi rifiuta valori non finiti, non positivi o fuori intervallo", async () => {
+  const previousMockLlm = process.env.MOCK_LLM;
+  const previousApiKey = process.env.OPENAI_API_KEY;
+  const previousFetch = globalThis.fetch;
+  process.env.MOCK_LLM = "false";
+  process.env.OPENAI_API_KEY = "test-only-key";
+
+  const modelOutputs = [
+    JSON.stringify({
+      suggested_price: 10,
+      range: { min: 5, max: 15 },
+      motivation: "Prezzo valido.",
+      selling_tips: ["Foto nitide."],
+    }),
+    '{"suggested_price":1e999,"range":{"min":5,"max":15},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":10,"range":{"min":1e999,"max":15},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":10,"range":{"min":5,"max":1e999},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":0,"range":{"min":1,"max":15},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":10,"range":{"min":0,"max":15},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":10,"range":{"min":1,"max":0},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":10,"range":{"min":11,"max":15},"motivation":"Test","selling_tips":[]}',
+    '{"suggested_price":16,"range":{"min":1,"max":15},"motivation":"Test","selling_tips":[]}',
+  ];
+  let outputIndex = 0;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      choices: [
+        { message: { content: modelOutputs[outputIndex++] } },
+      ],
+    }),
+  });
+
+  try {
+    const input = {
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+    };
+    const valid = await evaluateGarmentPricing(input);
+    assert.equal(valid.suggested_price, 10);
+
+    for (const invalidOutput of modelOutputs.slice(1)) {
+      await assert.rejects(
+        evaluateGarmentPricing(input),
+        (error) => error.status === 502,
+      );
+    }
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousMockLlm === undefined) {
+      delete process.env.MOCK_LLM;
+    } else {
+      process.env.MOCK_LLM = previousMockLlm;
+    }
+    if (previousApiKey === undefined) {
+      delete process.env.OPENAI_API_KEY;
+    } else {
+      process.env.OPENAI_API_KEY = previousApiKey;
+    }
+  }
 });

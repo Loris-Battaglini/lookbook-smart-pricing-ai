@@ -22,10 +22,13 @@ function normalizeBase64Url(imageBase64, mimeType = "image/jpeg") {
 function validatePricingJson(data) {
   const valid =
     data &&
-    typeof data.suggested_price === "number" &&
+    Number.isFinite(data.suggested_price) &&
+    data.suggested_price > 0 &&
     data.range &&
-    typeof data.range.min === "number" &&
-    typeof data.range.max === "number" &&
+    Number.isFinite(data.range.min) &&
+    data.range.min > 0 &&
+    Number.isFinite(data.range.max) &&
+    data.range.max > 0 &&
     data.range.min <= data.suggested_price &&
     data.suggested_price <= data.range.max &&
     typeof data.motivation === "string" &&
