@@ -4,6 +4,51 @@ import { appendTurn, getConversation } from "../store/chatStore.js";
 
 const MINUTE_WINDOW_MS = 60 * 1000;
 const DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_CATEGORY_LENGTH = 80;
+const MAX_BRAND_LENGTH = 100;
+const MAX_NOTES_LENGTH = 1000;
+const VALID_CONDITIONS = new Set(["nuovo", "buono", "usato"]);
+
+function validateEvaluationFields({ category, brand, condition, notes }) {
+  if (typeof category !== "string" || category.trim().length === 0) {
+    return { error: "La categoria è obbligatoria e deve essere una stringa." };
+  }
+  if (category.trim().length > MAX_CATEGORY_LENGTH) {
+    return {
+      error: `La categoria non può superare ${MAX_CATEGORY_LENGTH} caratteri.`,
+    };
+  }
+  if (typeof brand !== "string" || brand.trim().length === 0) {
+    return { error: "Il brand è obbligatorio e deve essere una stringa." };
+  }
+  if (brand.trim().length > MAX_BRAND_LENGTH) {
+    return {
+      error: `Il brand non può superare ${MAX_BRAND_LENGTH} caratteri.`,
+    };
+  }
+  if (typeof condition !== "string" || !VALID_CONDITIONS.has(condition)) {
+    return {
+      error: "La condizione deve essere nuovo, buono oppure usato.",
+    };
+  }
+  if (notes !== undefined && typeof notes !== "string") {
+    return { error: "Le note devono essere una stringa." };
+  }
+  if (typeof notes === "string" && notes.length > MAX_NOTES_LENGTH) {
+    return {
+      error: `Le note non possono superare ${MAX_NOTES_LENGTH} caratteri.`,
+    };
+  }
+
+  return {
+    value: {
+      category: category.trim(),
+      brand: brand.trim(),
+      condition,
+      notes: notes?.trim() || "",
+    },
+  };
+}
 
 function readPositiveInteger(name, defaultValue) {
   const value = process.env[name];
@@ -94,11 +139,16 @@ export function createPricingRouter({
         mimeType,
       } = body;
 
-      if (!category || !brand || !condition) {
-        return res.status(400).json({
-          error: "Campi obbligatori mancanti: category, brand, condition.",
-        });
+      const validation = validateEvaluationFields({
+        category,
+        brand,
+        condition,
+        notes,
+      });
+      if (validation.error) {
+        return res.status(400).json({ error: validation.error });
       }
+      const fields = validation.value;
 
       if (process.env.MOCK_LLM !== "true") {
         const quota = checkIpQuota(req.ip || req.socket.remoteAddress);
@@ -118,10 +168,7 @@ export function createPricingRouter({
         ? await getConversation(conversationId)
         : null;
       const evaluation = await evaluateGarmentPricing({
-        category,
-        brand,
-        condition,
-        notes,
+        ...fields,
         imageBase64,
         mimeType,
         history: existing?.messages || [],
@@ -129,7 +176,7 @@ export function createPricingRouter({
 
       const conversation = await appendTurn({
         conversationId,
-        userPayload: { category, brand, condition, notes, imageBase64 },
+        userPayload: { ...fields, imageBase64 },
         assistantResponse: evaluation,
       });
 

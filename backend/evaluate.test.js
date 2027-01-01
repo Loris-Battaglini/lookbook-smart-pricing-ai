@@ -142,3 +142,49 @@ test("payload vuoto o non valido restituisce sempre JSON strutturato", async () 
   assert.equal(malformed.status, 400);
   assert.equal(typeof malformed.data.error, "string");
 });
+
+test("backend valida i tipi, le lunghezze e l'enum dei campi", async () => {
+  const validPayload = {
+    category: "Categoria personalizzata".padEnd(80, "x"),
+    brand: "Brand personalizzato".padEnd(100, "x"),
+    condition: "nuovo",
+    notes: "n".repeat(1000),
+  };
+  const atLimits = await postEvaluate(validPayload);
+  assert.equal(atLimits.status, 200);
+
+  const invalidPayloads = [
+    { category: 42 },
+    { category: " ".repeat(81) },
+    { category: "x".repeat(81) },
+    { brand: null },
+    { brand: "x".repeat(101) },
+    { condition: "ottimo" },
+    { condition: 1 },
+    { notes: 42 },
+    { notes: "x".repeat(1001) },
+  ];
+
+  for (const invalidFields of invalidPayloads) {
+    const { status, data } = await postEvaluate({
+      category: "Giacca",
+      brand: "Levi's",
+      condition: "buono",
+      notes: "",
+      ...invalidFields,
+    });
+
+    assert.equal(status, 400, JSON.stringify(invalidFields));
+    assert.equal(typeof data.error, "string");
+  }
+});
+
+test("backend accetta categoria e brand personalizzati entro i limiti", async () => {
+  const { status } = await postEvaluate({
+    category: "Maglia fatta a mano",
+    brand: "Atelier locale",
+    condition: "buono",
+  });
+
+  assert.equal(status, 200);
+});
