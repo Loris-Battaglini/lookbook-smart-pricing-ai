@@ -54,6 +54,8 @@ The backend reads `backend/.env`. Safe placeholders and descriptions are in `bac
 - `MAX_BODY_SIZE`: maximum JSON request body size; defaults to `15mb`.
 - `CORS_ORIGIN`: allowed browser origin(s), comma-separated; defaults to `http://localhost:5173`.
 - `PORT`: backend listening port; defaults to `3001` locally and is supplied by Render in production.
+- `RATE_LIMIT_PER_MINUTE`: maximum live evaluation requests per quota identity per minute; defaults to `5`.
+- `DAILY_QUOTA_PER_IP`: maximum live evaluation requests per quota identity per day; defaults to `50`. The authenticated user ID is the identity when available; otherwise the backend falls back to the request IP.
 
 In production, configure these values directly in the Render service's **Environment** panel. The local `.env` file is ignored by Git and must not be committed.
 
@@ -61,6 +63,12 @@ In production, configure these values directly in the Render service's **Environ
 - `CONVERSATIONS_FILE`: conversation JSON path, default `data/conversations.json`.
 
 Never commit real API keys or local `.env` files.
+
+### OpenAI request limits
+
+When `MOCK_LLM=false`, `/api/evaluate` applies the per-minute and daily limits to the authenticated user's ID when the authentication middleware provides one. If no user ID is available, it uses the request IP, falling back to the socket address. `MOCK_LLM=true` bypasses these limits.
+
+Quota counters are held in memory by each backend process. They reset when that process restarts and are not shared between multiple backend instances.
 
 ## Commands
 
